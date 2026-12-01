@@ -283,4 +283,6 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | C++ 전체 | PASS 156/156 | `cpp_tests.json` |
 | ASan+UBSan (변경 영역) | PASS 0건 | `sanitizer_asan_v091.txt` |
 | CPU (48 kHz 스테레오, 같은 머신 교대 2회): Hall 3.47–3.57 → 3.61 %, Shimmer 3.13–3.27 → 3.71–3.96 %, Spring·Plate 변화 없음 | 측정 | `per_effect_cost` |
-| macOS v0.9.1 빌드·auval / Logic 청취 | 아래 Mac 결과 참조 / NOT TESTED | K-062 |
+| Linux arm64 VM (사용자 Mac, macOS 네이티브 아님): 변경 영역 + 일반 테스트 17개 PASS | PASS | `arm64_linux_vm_tests_v091.txt` |
+| Mac 작업 폴더 동기화 7335c38 → f76c16c (fast-forward, Mac 로그 3개 내용 동일 확인 후 보존) | 완료 | — |
+| macOS v0.9.1 AU 빌드·auval (설치된 AU는 여전히 0.9.0+7335c38) / Logic 청취 | NOT TESTED (사용자 실행 필요) | K-062 |

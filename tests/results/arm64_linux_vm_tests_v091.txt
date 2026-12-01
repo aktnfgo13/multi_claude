@@ -1,0 +1,16 @@
+# v0.9.1 (f76c16c) Linux arm64 VM on user's Mac (Ubuntu 22.04, g++ 11.4, -O2) - NOT macOS native. Focused tests (changed areas + generic), 2026-12-01
+shimmer_v091: 2 passed, 0 failed, 37 checks
+freeze_captures: 1 passed, 0 failed, 12 checks
+freeze_v091_size: 1 passed, 0 failed, 1 checks
+freeze_v091_bypass: 1 passed, 0 failed, 8 checks
+freeze_v091_long: 1 passed, 0 failed, 10 checks
+hall_premium: 3 passed, 0 failed, 10 checks
+spring_premium: 1 passed, 0 failed, 5 checks
+shimmer_pitch: 1 passed, 0 failed, 4 checks
+shimmer_feedback: 1 passed, 0 failed, 3 checks
+ducking: 1 passed, 0 failed, 3 checks
+premium_reverb_extremes: 1 passed, 0 failed, 135 checks
+v09_reverbs: 1 passed, 0 failed, 2 checks
+factory_presets: 1 passed, 0 failed, 29 checks
+block_size: 1 passed, 0 failed, 42 checks
+all_effects: 1 passed, 0 failed, 672 checks
