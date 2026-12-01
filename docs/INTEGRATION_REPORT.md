@@ -286,3 +286,16 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | Linux arm64 VM (사용자 Mac, macOS 네이티브 아님): 변경 영역 + 일반 테스트 17개 PASS | PASS | `arm64_linux_vm_tests_v091.txt` |
 | Mac 작업 폴더 동기화 7335c38 → f76c16c (fast-forward, Mac 로그 3개 내용 동일 확인 후 보존) | 완료 | — |
 | macOS v0.9.1 AU 빌드·auval (설치된 AU는 여전히 0.9.0+7335c38) / Logic 청취 | NOT TESTED (사용자 실행 필요) | K-062 |
+
+---
+# 추가: v0.9.2 Custom Drive = Codex 기준 (2026-12-01)
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| 감사: Claude v0.9.1 vs Codex b02124c (Headroom/Crunch/Drive 스윕, CPU, 기능 목록, DI 블라인드 A/B 7세트) | 완료 | `docs/CUSTOM_DRIVE_AUDIT_2026-12.md` |
+| model 3 = Codex 알고리즘 이식, 원본과 비트 동일 135/135 조합 | PASS | 감사 하니스(저장소 밖) |
+| 저장소 테스트: 원본 기준 렌더 4종 비교, 기본값·legacy, 지연·모델 전환·NaN | PASS | `test_custom_drive_codex.cpp` |
+| v2 전용 기존 테스트는 model 1을 명시(의도 유지), 엔진 지연 테스트 2개도 v2 명시 | 수정 | `test_custom_drive.cpp`, `test_engine.cpp`, `test_amp_ab763.cpp` |
+| v0.9.1 대비 비트 동일: 프리셋 01–14(2신호), 다른 이펙트 전부, Custom Drive v1/v2/ADAA 9설정 | PASS 119/119 | 렌더 `cmp` |
+| 새 Custom Drive 기본 소리(model 3) | 의도된 변화 | D-082 |
+| Custom Drive NaN 입력 가드(직접 호출 경로) | 추가 | K-067 |
+| macOS 빌드·auval·Logic 청취 | NOT TESTED | 사용자 실행 필요 |

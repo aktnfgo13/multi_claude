@@ -74,23 +74,25 @@ CustomDrivePhysical customDriveMapping(const CustomDriveKnobs& k) {
 }
 
 CustomDrive::CustomDrive() {
-    params_.add({"drive", "Drive", 0, 100, 25, ParamUnit::Percent});
+    params_.add({"drive", "Drive", 0, 100, 50, ParamUnit::Percent});   // v0.9.2: 50 (model 3); old saves 25 (legacy hook)
     params_.add({"headroom", "Headroom", 0, 100, 50, ParamUnit::Percent});
     params_.add({"tone", "Tone", 0, 100, 50, ParamUnit::Percent});
     params_.add({"tight", "Tight", 0, 100, 50, ParamUnit::Percent});
     params_.add({"crunch", "Crunch", 0, 100, 50, ParamUnit::Percent});
-    params_.add({"grain", "Grain", 0, 100, 50, ParamUnit::Percent});
+    params_.add({"grain", "Grain", 0, 100, 25, ParamUnit::Percent});   // v0.9.2: 25 (model 3); old saves 50 (legacy hook)
     params_.add({"mid", "Mid Character", 0, 100, 50, ParamUnit::Percent});
     params_.add({"mix", "Mix", 0, 100, 100, ParamUnit::Percent});
     params_.add({"level", "Level", -24, 12, -6, ParamUnit::Decibels});
     ParamInfo os{"oversampling", "Oversampling", 0, 3, 1, ParamUnit::Choice};
     os.choices = kOsChoices; os.numChoices = 4;
     params_.add(os);
-    static const char* const kModels[] = {"v1 (legacy)", "v2", "v2 + ADAA"};
-    ParamInfo md{"model", "Model", 0, 2, (float)kModelV2, ParamUnit::Choice};
-    md.choices = kModels; md.numChoices = 3;
+    static const char* const kModels[] = {"v1 (legacy)", "v2", "v2 + ADAA", "Codex v0.8"};
+    ParamInfo md{"model", "Model", 0, 3, (float)kModelCodex, ParamUnit::Choice};
+    md.choices = kModels; md.numChoices = 4;
     params_.add(md);
     params_.add({"adaa_comp", "ADAA Compensation", 0, 1, 1, ParamUnit::Toggle});
+    params_.add({"bias", "Bias", 0, 100, 50, ParamUnit::Percent});          // v0.9.2, model 3
+    params_.add({"symmetry", "Symmetry", 0, 100, 50, ParamUnit::Percent});  // v0.9.2, model 3
 }
 
 void CustomDrive::onPrepare(const ProcessSpec& spec) {
@@ -102,6 +104,16 @@ void CustomDrive::onPrepare(const ProcessSpec& spec) {
     dcOut_.prepare(spec.sampleRate, 5.0);
     fadeLen_ = std::max(1, (int)(0.005 * spec.sampleRate));
     nl::kneeAntiderivativeInit(); // ADAA tables (built once, non-real-time)
+    codexFactor_ = 0; // force prepareCodex() in onParametersChanged
+}
+
+// model 3: Codex supports 1x / 2x / 4x (its plug-in ran 2x); the 8x choice maps to 4x
+void CustomDrive::prepareCodex() {
+    static const int kFactor[4] = {1, 2, 4, 4};
+    const int f = kFactor[clampv(params_.getInt(kOversampling), 0, 3)];
+    if (f == codexFactor_) return;
+    codexFactor_ = f;
+    for (auto& l : codex_) l.prepare(spec_.sampleRate, f);
 }
 
 void CustomDrive::onReset() {
@@ -115,6 +127,7 @@ void CustomDrive::onReset() {
     fir1_[0] = fir1_[1] = fir2_[0] = fir2_[1] = 0.0f;
     for (auto& pb : pad_) std::fill(std::begin(pb), std::end(pb), 0.0f);
     fadeIn_ = 0;
+    for (auto& l : codex_) l.reset();
 }
 
 void CustomDrive::setOversampling(int idx) {
@@ -138,8 +151,14 @@ void CustomDrive::onParametersChanged(bool immediate) {
     else { mix_.setTarget(mix); level_.setTarget(lvl); }
     const bool comp = params_.getInt(kAdaaComp) != 0;
     if (comp != adaaComp_) { adaaComp_ = comp; fir1_[0] = fir1_[1] = fir2_[0] = fir2_[1] = 0.0f; if (!immediate) fadeIn_ = fadeLen_; }
-    const int md = clampv(params_.getInt(kModel), 0, 2);
+    codexCtl_.drive = params_.get(kDrive); codexCtl_.tone = params_.get(kTone); codexCtl_.crunch = params_.get(kCrunch);
+    codexCtl_.headroom = params_.get(kHeadroom); codexCtl_.grain = params_.get(kGrain); codexCtl_.level = params_.get(kLevel);
+    codexCtl_.mix = params_.get(kMix) / 100.0f; codexCtl_.tight = params_.get(kTight); codexCtl_.midCharacter = params_.get(kMid);
+    codexCtl_.bias = params_.get(kBias); codexCtl_.symmetry = params_.get(kSymmetry);
+    prepareCodex(); // no-op unless the oversampling factor changed (fixed-size state, no allocation)
+    const int md = clampv(params_.getInt(kModel), 0, 3);
     if (md != model_) {
+        if (md == kModelCodex) for (auto& l : codex_) l.reset();
         model_ = md;
         bias_[0] = bias_[1] = 0.0f;
         adInit_[0] = adInit_[1] = false;
@@ -198,6 +217,14 @@ void CustomDrive::updateCoefficients() {
 }
 
 void CustomDrive::onProcess(AudioBlock& block) {
+    if (model_ == kModelCodex) { // Codex port: own filters, oversampler, mix ramp and output gain (per sample)
+        for (int i = 0; i < block.numSamples; ++i) {
+            float fade = 1.0f;
+            if (fadeIn_ > 0) { fade = 1.0f - (float)fadeIn_ / (float)fadeLen_; --fadeIn_; }
+            for (int c = 0; c < block.numChannels; ++c) block.ch[c][i] = fade * codex_[c].processSample(block.ch[c][i], codexCtl_);
+        }
+        return;
+    }
     const int lat = Oversampler::latencyFor(osIndex_);
     const int F = 1 << osIndex_;
     const int dExtra = extraLatencyInt();
@@ -219,6 +246,9 @@ void CustomDrive::onProcess(AudioBlock& block) {
         for (int c = 0; c < block.numChannels; ++c) {
             float* x = block.ch[c] + start;
             float* t = tmp_.data();
+            // v0.9.2: a non-finite input sample is replaced by 0 (v0.9.1 and earlier: one NaN poisoned the filter /
+            // bias state for good, and crashed the ADAA table lookup). Finite input is unaffected (bit-identical).
+            for (int i = 0; i < L; ++i) if (!std::isfinite(x[i])) x[i] = 0.0f;
             // pre-clip linear section (base rate)
             for (int i = 0; i < L; ++i) {
                 float v = dcIn_.process(x[i], c);

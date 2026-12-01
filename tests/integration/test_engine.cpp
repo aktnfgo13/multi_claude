@@ -40,6 +40,7 @@ TEST(integration, empty_engine_is_bit_transparent) {
 TEST(integration, bypass_signal_integrity_with_latency_compensation) {
     Engine e; e.prepare(48000, 256);
     auto d = createEffect("custom_drive");
+    d->setParam("model", 1.0f); // v2 half-band oversampler (model 3 has its own: 64 samples)
     d->setParam("oversampling", 3.0f);
     const int s = e.addEffect(std::move(d));
     e.setBypass(s, true);
@@ -117,6 +118,7 @@ TEST(integration, routing_changes_while_running_are_safe_and_faded) {
 TEST(integration, parallel_lanes_are_latency_aligned) {
     Engine e; e.prepare(48000, 256);
     auto d = createEffect("custom_drive");
+    d->setParam("model", 1.0f); // v2 (model 3 = Codex port has a 64-sample oversampler)
     d->setParam("mix", 0.0f); d->setParam("level", 0.0f); d->setParam("oversampling", 2.0f); // pure 39-sample delay
     e.addEffect(std::move(d), Lane::A);
     e.addEffect(createEffect("utility"), Lane::B);

@@ -6,11 +6,15 @@
 using namespace mfx;
 using namespace mfxtest;
 
+// v0.9.2: new instances default to model 3 (Codex port, Drive 50, Grain 25). The tests in this file check the v2
+// mapping, so they pin the v2 model and the v2-era defaults explicitly.
+static void pinV2(Effect& d) { d.setParam("model", 1.f); d.setParam("drive", 25.f); d.setParam("grain", 50.f); }
+
 namespace {
 struct Settings { float drive = 25, headroom = 50, tone = 50, tight = 50, crunch = 50, grain = 50, mid = 50, mix = 100, level = 0; int os = 1; };
 
 std::vector<float> render(const Settings& s, const std::vector<float>& x, double fs = 48000.0, int block = 128) {
-    CustomDrive d;
+    CustomDrive d; pinV2(d);
     d.setParam("drive", s.drive); d.setParam("headroom", s.headroom); d.setParam("tone", s.tone);
     d.setParam("tight", s.tight); d.setParam("crunch", s.crunch); d.setParam("grain", s.grain);
     d.setParam("mid", s.mid); d.setParam("mix", s.mix); d.setParam("level", s.level);
@@ -181,7 +185,7 @@ TEST(audio, custom_drive_oversampling_reduces_aliasing) {
 TEST(audio, custom_drive_latency_matches_dry_alignment) {
     for (int os : {0, 1, 2, 3}) {
         Settings s; s.mix = 0; s.os = os; // pure dry path
-        CustomDrive d; d.setParam("mix", 0); d.setParam("level", 0); d.setParam("oversampling", (float)os);
+        CustomDrive d; pinV2(d); d.setParam("mix", 0); d.setParam("level", 0); d.setParam("oversampling", (float)os);
         d.prepare({48000, 256, 1});
         auto y = processMono(d, makeImpulse(512));
         size_t arg = 0;
@@ -192,7 +196,7 @@ TEST(audio, custom_drive_latency_matches_dry_alignment) {
 }
 
 TEST(audio, custom_drive_parameter_changes_are_smooth_and_reach_dsp) {
-    CustomDrive d;
+    CustomDrive d; pinV2(d);
     d.prepare({48000.0, 128, 1});
     CHECK_NEAR(d.physical().gainDb, 3.0, 1e-6); // default drive 25 -> +3 dB (mapping v2)
     auto x = makeSine(48000, 200, 0.2, 48000);
@@ -220,7 +224,7 @@ TEST(audio, custom_drive_parameter_changes_are_smooth_and_reach_dsp) {
 }
 
 TEST(audio, custom_drive_runtime_oversampling_switch_is_safe) {
-    CustomDrive d;
+    CustomDrive d; pinV2(d);
     d.prepare({48000.0, 128, 1});
     auto y = makeSine(48000, 440, 0.5, 48000);
     for (size_t pos = 0, k = 0; pos < y.size(); pos += 128, ++k) {
@@ -233,7 +237,7 @@ TEST(audio, custom_drive_runtime_oversampling_switch_is_safe) {
 }
 
 TEST(audio, custom_drive_diagnostics_report_gain_staging) {
-    CustomDrive d;
+    CustomDrive d; pinV2(d);
     d.setParam("drive", 50.f); d.setParam("headroom", 50.f);
     d.prepare({48000.0, 256, 1});
     d.setDiagnosticsEnabled(true);

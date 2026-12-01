@@ -255,7 +255,7 @@ TEST(audio, custom_drive_model_parameter_and_versions) {
     CustomDrive d;
     CHECK(d.params().size() == CustomDrive::kNumParams);
     CHECK(std::string(d.params().info(CustomDrive::kModel).id) == "model");
-    CHECK(d.params().getInt(CustomDrive::kModel) == CustomDrive::kModelV2); // default = v2 sound (unchanged)
+    CHECK(d.params().getInt(CustomDrive::kModel) == CustomDrive::kModelCodex); // v0.9.2: new instances = model 3 (saves without "model" -> v2)
     auto run = [](int model, double fs, double f0, double dbfs, float drive) {
         CustomDrive c;
         c.setParam("drive", drive);

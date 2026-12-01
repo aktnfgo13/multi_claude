@@ -92,6 +92,11 @@ v2에서 값을 그대로 두면 02/03 프리셋의 출력이 14–19 dB 낮아�
   레거시 값 훅이 필요 없습니다(저장 데이터에 없으면 기본값 = 기존 동작).
 * 새 타입: `delay_tape_premium`, `delay_bbd_premium`, `comp_fet`. 기존 프리셋은 이 타입을 포함하지 않으므로 자동 활성화되지 않습니다.
 
+### v0.9.2: Custom Drive model 3
+`custom_drive.model` Choice에 3 = "Codex v0.8" 추가(새 인스턴스 기본). 추가 파라미터 `bias`(index 12), `symmetry`(index 13), 0–100 %, 기본 50, model 3에서만 동작.
+기본값 변경: drive 25 → 50, grain 50 → 25. 저장값에 없으면 model → 1(v2), drive → 25, grain → 50(`legacyValueForMissingParam`).
+model 3의 노브 의미는 Codex 그대로입니다(Headroom = 레일 ±3.9 dB + sag·로딩, Crunch = soft↔firm 블렌드 + 2단 기여, Grain = 션트 피드백 RC 메모리). 오버샘플링 1x/2x/4x(8x → 4x).
+
 ### v0.9.1: 추가 파라미터
 `reverb_shimmer.pitch_engine` (index 15, Choice: 0 = v1 (v0.9), 1 = v2 Aligned, 기본 1). 저장값·프리셋에 없으면 0(`legacyValueForMissingParam`) → v0.9.0과 비트 동일. 호스트 레이아웃: 슬롯 기본 16개 안(index 15)이라 기존 ID 그대로 자동화 가능.
 
@@ -105,7 +110,7 @@ v2에서 값을 그대로 두면 02/03 프리셋의 출력이 14–19 dB 낮아�
   밴드 타입 5개는 16–20 → Logic 자동화 대상 아님).
 * 호스트 자동화는 슬롯당 앞 16개 파라미터만 노출(`kParamsPerSlot` = 16). `delay`의 `time_r_ms`(인덱스 16)는 자동화 불가(K-048).
 
-## 3. 이펙트별 파라미터 (자동 생성, v0.9.1)
+## 3. 이펙트별 파라미터 (자동 생성, v0.9.2)
 
 ### `utility` — Gain / Volume
 
@@ -234,18 +239,20 @@ v2에서 값을 그대로 두면 02/03 프리셋의 출력이 14–19 dB 낮아�
 
 | id | 이름 | 범위 | 기본값 | 단위 | 스케일 |
 |---|---|---|---|---|---|
-| `drive` | Drive | 0…100 | 25 | % | linear |
+| `drive` | Drive | 0…100 | 50 | % | linear |
 | `headroom` | Headroom | 0…100 | 50 | % | linear |
 | `tone` | Tone | 0…100 | 50 | % | linear |
 | `tight` | Tight | 0…100 | 50 | % | linear |
 | `crunch` | Crunch | 0…100 | 50 | % | linear |
-| `grain` | Grain | 0…100 | 50 | % | linear |
+| `grain` | Grain | 0…100 | 25 | % | linear |
 | `mid` | Mid Character | 0…100 | 50 | % | linear |
 | `mix` | Mix | 0…100 | 100 | % | linear |
 | `level` | Level | -24…12 | -6 | dB | linear |
 | `oversampling` | Oversampling | 1x / 2x / 4x / 8x | 1 |  | linear |
-| `model` | Model | v1 (legacy) / v2 / v2 + ADAA | 1 |  | linear |
+| `model` | Model | v1 (legacy) / v2 / v2 + ADAA / Codex v0.8 | 3 |  | linear |
 | `adaa_comp` | ADAA Compensation | 0…1 | 1 |  | linear |
+| `bias` | Bias | 0…100 | 50 | % | linear |
+| `symmetry` | Symmetry | 0…100 | 50 | % | linear |
 
 ### `ddsp_drive` — DDSP Drive (research)
 

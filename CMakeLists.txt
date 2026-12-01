@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(MultiEffects VERSION 0.9.1 LANGUAGES C CXX)
+project(MultiEffects VERSION 0.9.2 LANGUAGES C CXX)
 
 # ----------------------------------------------------------------------------- options
 option(MFX_BUILD_TESTS   "Build C++ tests"                                   ON)
@@ -155,6 +155,7 @@ if(MFX_BUILD_TESTS)
     tests/unit/test_filters.cpp
     tests/unit/test_nonlinear.cpp
     tests/unit/test_presets.cpp
+    tests/unit/test_custom_drive_codex.cpp
     tests/audio/test_effects.cpp
     tests/audio/test_custom_drive.cpp
     tests/audio/test_amp_ab763.cpp

@@ -1,0 +1,11 @@
+== MFX Claude macOS verify 20261201-094633
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+arm64
+Xcode 27.0
+cmake version 4.4.4
+source id: 8728b86
+CMake Error: The current CMakeCache.txt directory /Users/kimhyuntae/Projects/multi-effects/claude_v0.9_multi_effects_claude_v09_LATEST/build-mac/CMakeCache.txt is different than the directory /Users/kimhyuntae/multi_effects_claude_v09/build-mac where CMakeCache.txt was created. This may result in binaries being created in the wrong place. If you are not sure, reedit the CMakeCache.txt
+CMake Error: The source "/Users/kimhyuntae/Projects/multi-effects/claude_v0.9_multi_effects_claude_v09_LATEST/CMakeLists.txt" does not match the source "/Users/kimhyuntae/multi_effects_claude_v09/CMakeLists.txt" used to generate cache.  Re-run cmake with a different source directory.
+RESULT configure: FAIL

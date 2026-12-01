@@ -344,6 +344,14 @@ LR4 800 Hz → 혼(고역) / 드럼(저역). 속도 Slow/Fast/Brake: 혼 0.80/6.
 | tremolo_premium | 0.42 % (기존 0.16) | < 1 KiB | 0 |
 | rotary_premium | 0.52 % | 4 / 16 KiB | 1.4 ms (69) |
 
+## Custom Drive model 3 — Codex v0.8 이식 (v0.9.2, `src/dsp/drive/CodexDriveModel.h`)
+원본: `aktnfgo13/multi_effects` `feature/custom-drive-v08` `b02124c` (`CustomDrive.h`, `GrainFeedback.h`, `Oversampler.h`). 연산 순서·자료형 그대로, 예외 → 클램프만 변경.
+흐름(채널별): 입력 가드 → 입력 HP(70+80·d Hz) → 프리엠퍼시스(1.4 kHz 분할) → 220 Hz Tight 셸프 → Mid(pre) → [OS 64·f+1탭 Blackman]
+→ ×Drive(−6…+36 dB) → 아일랜드(sag 엔벨로프·피크 로딩 → GrainFeedback 션트 → 스테이지 A 곡선 → 인터스테이지 LP → 메모리 바이어스 → 스테이지 B(레일 비대칭) → 텍스처 상호작용)
+→ [OS 다운] → Mid(post) → 틸트·LP → DC → 출력 게인(레벨 + Drive 보상 + 레일 트림 + Grain 보상) → Mix(20 ms 램프, 정렬된 드라이).
+검증: 원본과 비트 동일(44.1/48/96 kHz × 1/2/4x × 블록 1/64/512 × 5설정, 스테레오), 저장소 테스트는 원본 기준 렌더 4종과 비교(허용 1e−4, x86 g++에서 0).
+측정치(감사 문서): CPU 모노 2x 2.8 %, 지연 64샘플, 앨리어싱 D100 −47.5 dB.
+
 ## Premium Reverb & Ambient (v0.9, `src/dsp/reverb/PremiumSpace.*`)
 ### 기존 리버브 감사 (v0.8 기준, 무변경)
 | type | 구조 | 측정(48 kHz IR, mix 100) | 한계 |

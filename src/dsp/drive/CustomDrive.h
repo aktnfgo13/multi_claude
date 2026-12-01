@@ -31,6 +31,7 @@
 #include "dsp/nonlinear/Nonlinear.h"
 #include "dsp/oversampling/Oversampler.h"
 #include "dsp/utility/DelayLine.h"
+#include "dsp/drive/CodexDriveModel.h"
 
 namespace mfx {
 
@@ -58,22 +59,32 @@ CustomDrivePhysical customDriveMapping(const CustomDriveKnobs& k);
 
 class CustomDrive : public Effect {
 public:
-    enum P { kDrive, kHeadroom, kTone, kTight, kCrunch, kGrain, kMid, kMix, kLevel, kOversampling, kModel, kAdaaComp, kNumParams };
+    enum P { kDrive, kHeadroom, kTone, kTight, kCrunch, kGrain, kMid, kMix, kLevel, kOversampling, kModel, kAdaaComp,
+             kBias, kSymmetry /* v0.9.2, model 3 only */, kNumParams };
     /// Sound model (appended parameter, R6): 0 = v1 (v0.1 mapping + curve, bit-exact),
-    /// 1 = v2 (default, v0.2 sound), 2 = v2 + 1st-order ADAA on both clipping stages (v0.4).
-    enum Model { kModelV1 = 0, kModelV2 = 1, kModelV2Adaa = 2 };
+    /// 1 = v2 (v0.2 sound, default until v0.9.1), 2 = v2 + 1st-order ADAA on both clipping stages (v0.4),
+    /// 3 = Codex v0.8 (v0.9.2, default for new instances): algorithm port of the owner's Codex Custom Drive
+    /// (src/dsp/drive/CodexDriveModel.h, D-082). Bias / Symmetry act on model 3 only.
+    enum Model { kModelV1 = 0, kModelV2 = 1, kModelV2Adaa = 2, kModelCodex = 3 };
     int model() const { return model_; }
     CustomDrive();
     const char* typeId() const override { return "custom_drive"; }
     const char* displayName() const override { return "Custom Drive"; }
     const char* category() const override { return "Drive"; }
-    int latencySamples() const override { return Oversampler::latencyFor(osIndex_) + extraLatencyInt(); }
+    int latencySamples() const override {
+        return model_ == kModelCodex ? codex_[0].latencySamples() : Oversampler::latencyFor(osIndex_) + extraLatencyInt();
+    }
     /// v0.5: "adaa_comp" (appended) — with model v2 + ADAA: 3-tap symmetric FIR [-1/4, 3/2, -1/4] at the
     /// oversampled rate that undoes the ADAA small-signal high-frequency droop, and dry/wet alignment of the
     /// extra delay (wet padded to a whole base-rate sample, dry delayed by the same integer amount). New instances: on;
     /// saves without the parameter: off (v0.4 sound).
+    /// v0.9.2: new instances default to model 3 with Codex defaults (Drive 50, Grain 25). Saves / presets written
+    /// before that have no "model" (pre-v0.4, factory presets) -> v2, and keep the old Drive / Grain defaults.
     bool legacyValueForMissingParam(int index, float& v) const override {
         if (index == kAdaaComp) { v = 0.0f; return true; }
+        if (index == kModel) { v = (float)kModelV2; return true; }
+        if (index == kDrive) { v = 25.0f; return true; }
+        if (index == kGrain) { v = 50.0f; return true; }
         return false;
     }
     bool adaaCompensated() const { return model_ == kModelV2Adaa && adaaComp_; }
@@ -127,6 +138,11 @@ private:
     std::vector<float> tmp_;
     int model_ = kModelV2;
     bool adaaComp_ = true;
+    // model 3 (Codex port): one lane per channel, controls in the source's units
+    codexdrive::Lane codex_[kMaxChannels];
+    codexdrive::Lane::Controls codexCtl_;
+    int codexFactor_ = 0;
+    void prepareCodex();
     float fir1_[kMaxChannels] = {0, 0}, fir2_[kMaxChannels] = {0, 0};
     // ADAA + FIR add 2 oversampled samples; the wet path is padded to a whole base-rate sample so the dry
     // path stays an integer delay (no interpolation loss): pad = F*ceil(2/F) - 2 oversampled samples.

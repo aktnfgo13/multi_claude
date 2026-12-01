@@ -125,3 +125,5 @@
 | D-079 | ADOPT | Shimmer `pitch_engine` v2 = 탭 재시작 시 상관 정렬(0–20 ms, 거친 4샘플 + 정밀 ±3) | 역위상 상쇄 제거(리플 9–24 → 0.6 dB), 음정·지연 구조·창 유지(엔진 재작성 아님), CPU +0.5 %p. 기존 저장·프리셋 14는 v1(legacy hook) | 3탭 창(상쇄 깊이만 감소), 위상 보코더(v0.10 후보) |
 | D-080 | ADOPT | Bypass 중 Freeze 해제 (`Effect::setTrailsBypassed`, 기본 no-op) | 사용자 결정(b): 바이패스한 슬롯이 무한히 울리지 않게, 꼬리는 자연 감쇠 | 바이패스 중에도 패드 유지(a) |
 | D-081 | ADOPT | 프리즈 중 Size 변경은 보류(해제 후 적용) | 정수 읽기 상태에서 길이가 움직이면 1샘플 점프 → 클릭 | 프리즈 중 분수 읽기 허용(K-059 재발) |
+| D-082 | ADOPT | Custom Drive model 3 = Codex v0.8 Custom Drive 알고리즘 충실 이식 (v0.9.2, 사용자 결정 2026-12-01) | 감사(`CUSTOM_DRIVE_AUDIT_2026-12.md`)에서 Headroom·Crunch 동작이 설계부터 다름을 확인 → 사용자가 Codex 기준 선택. 원본 `b02124c`와 135개 조합에서 비트 동일. 새 인스턴스 기본, 기존 저장·프리셋은 v2(legacy hook). "Codex 코드 복사 금지" 규칙의 유일한 예외 | 측정 기반 재구현(소리 차이 남음), v2 기본 유지 |
+| D-083 | ADOPT | Custom Drive 기본값 Drive 50 / Grain 25 (Codex), 저장값에 없으면 25 / 50 | model 3의 Codex 기본 소리 재현 + 기존 프리셋(Drive·Grain 생략) 소리 보존 | 기본값 유지(새 인스턴스 소리가 Codex와 다름) |

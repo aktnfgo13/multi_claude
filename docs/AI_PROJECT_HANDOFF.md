@@ -1,10 +1,14 @@
 # AI 프로젝트 인수인계 (MFX Claude)
 
-- 갱신일: 2026-12-01 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.9.1** (구현 커밋은 `git log`, v0.9.0 = `7335c38`)
+- 갱신일: 2026-12-01 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.9.2** (구현 커밋은 `git log`, v0.9.1 = `f76c16c`)
 - 대상: ChatGPT / Claude / Codex 등 후속 개발 AI. 추측하지 말고 이 문서와 링크된 파일을 근거로 진행하세요.
 
 ## Quick Context
-- 제품: 기타 멀티이펙터 **MFX Claude 0.9.1** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
+- 제품: 기타 멀티이펙터 **MFX Claude 0.9.2** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
+- **v0.9.2 Custom Drive = Codex 기준 (사용자 결정, D-082)**:
+  - 감사(`docs/CUSTOM_DRIVE_AUDIT_2026-12.md`): Headroom은 두 구현 모두 "높을수록 깨끗"(Codex 반전은 11-09 후보였고 최신 코드엔 없음). 차이는 범위·동작(Claude 정적 18 dB / Codex 동적 sag·로딩), Crunch 역할(니 모양 / 왜곡 양).
+  - `model` 3 = Codex `b02124c` 알고리즘 충실 이식(`src/dsp/drive/CodexDriveModel.h`), 원본과 비트 동일(135조합), 저장소 안 기준 렌더 테스트. 새 인스턴스 기본, `bias`·`symmetry` 파라미터 추가(맨 뒤).
+  - 기존 저장·프리셋은 v2 + 옛 기본값(Drive 25, Grain 50)으로 열림 → v0.9.1 대비 비트 동일 119/119.
 - **v0.9.1 안정화 (신규 이펙트 없음)**:
   - K-059 해결: Freeze 중 변조 0 + 정수 샘플 읽기 → 무손실 루프. 60 s 노이즈 변화 v0.9.0 −3.1/−3.6 dB(8 kHz −19 dB) → +0.03/+0.07 dB, 300 s 0.035 dB.
   - Shimmer `pitch_engine` 파라미터 추가(맨 뒤, v2 상관 정렬이 새 인스턴스 기본, 저장값·프리셋 14는 v1): 크로스페이드 역위상 상쇄 제거, 최대 리플 9–24 → 0.6 dB.
