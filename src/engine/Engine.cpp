@@ -274,6 +274,7 @@ void Engine::processSlot(const Routing& r, int slot, float** buf, bool& mono, in
         for (int c = 0; c < nch; ++c)
             for (int i = 0; i < n; ++i) { dryLocalT[c][i] = buf[c][i]; buf[c][i] *= gR[i]; }
         fx->setTempo(bpm_.load(std::memory_order_relaxed));
+        fx->setTrailsBypassed(byp);
         AudioBlock tb;
         tb.numChannels = nch; tb.numSamples = n; tb.ch[0] = buf[0]; tb.ch[1] = buf[1];
         fx->process(tb);

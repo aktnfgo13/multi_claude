@@ -98,16 +98,24 @@ private:
 
 class PitchShifter {
 public:
+    /// v1 = v0.9.0 (two taps exactly half a window apart). v2 (v0.9.1) = each tap, when it restarts at zero window
+    /// weight, is re-positioned by 0..20 ms to the offset whose waveform best matches the other tap (normalised
+    /// cross-correlation, coarse + fine search) - the cross-fade then adds signals in phase instead of cancelling.
+    enum Mode { kV1, kV2Aligned };
     void prepare(double fs, double windowMs);
     void reset();
     void setRatio(double r) { ratio_ = r; }
     void setPhaseOffset(double p) { offset_ = p; }
+    void setMode(int m) { mode_ = m; }
     float process(float x, int c);   // channels 0 / 1 have independent window phases (offset)
     void advance();
-    int latencySamples() const { return (int)(dMin_ + 0.5 * w_); }
+    int latencySamples() const { return (int)(dMin_ + 0.5 * w_ + (mode_ == kV2Aligned ? 0.5 * pMax_ : 0.0)); }
 private:
+    double align(int c, double dNew, double dRef) const;
     DelayLine buf_;
     double w_ = 2400, dMin_ = 4, ratio_ = 2.0, phase_ = 0, offset_ = 0.25;
+    int mode_ = kV1, pMax_ = 960, corrN_ = 512;
+    double prevP_[2][2] = {{0, 0.5}, {0, 0.5}}, delta_[2][2] = {};
 };
 
 struct StretchedAp { // (a + z^-K) / (1 + a z^-K); state ring of K samples
@@ -138,6 +146,7 @@ public:
     const FdnCore& core() const { return fdn_; }
     float duckGain() const { return duck_.gain; }
     size_t memoryBytes() const { return fdn_.memoryBytes() + pre_.bytes(); }
+    void setTrailsBypassed(bool b) override { if (b != bypassed_) { bypassed_ = b; fdn_.setFreeze(freezeParam_ && !b); } }
 protected:
     void onPrepare(const ProcessSpec& spec) override;
     void onReset() override;
@@ -146,6 +155,7 @@ protected:
 private:
     static constexpr int kEr = 12;
     FdnCore fdn_;
+    bool freezeParam_ = false, bypassed_ = false; // freeze is held only while not bypassed (v0.9.1)
     DelayLine pre_;               // stereo pre-delay + early reflections
     Biquad inHp_, inLp_;
     OnePoleLP erLp_;
@@ -193,7 +203,7 @@ private:
 class PremiumShimmer : public Effect {
 public:
     enum P { kDecay, kShimmer, kInterval, kStructure, kTone, kSize, kModDepth, kPreDelay, kLowCut, kWidth, kMix,
-             kFreeze, kDuck, kDuckThr, kLevel, kNumParams };
+             kFreeze, kDuck, kDuckThr, kLevel, kPitchEngine /* v0.9.1 */, kNumParams };
     enum Structure { kFeedback, kPre };
     PremiumShimmer();
     const char* typeId() const override { return "reverb_shimmer"; }
@@ -203,7 +213,13 @@ public:
     bool hasTail() const override { return true; }
     const FdnCore& core() const { return fdn_; }
     int shifterLatency() const { return shift_.latencySamples(); }
+    void setTrailsBypassed(bool b) override { if (b != bypassed_) { bypassed_ = b; fdn_.setFreeze(freezeParam_ && !b); } }
     size_t memoryBytes() const { return fdn_.memoryBytes(); }
+    /// Saves / presets written before v0.9.1 have no "pitch_engine": they keep the v0.9.0 shifter (bit-identical).
+    bool legacyValueForMissingParam(int index, float& v) const override {
+        if (index == kPitchEngine) { v = (float)PitchShifter::kV1; return true; }
+        return false;
+    }
 protected:
     void onPrepare(const ProcessSpec& spec) override;
     void onReset() override;
@@ -211,6 +227,7 @@ protected:
     void onProcess(AudioBlock& b) override;
 private:
     FdnCore fdn_;
+    bool freezeParam_ = false, bypassed_ = false; // freeze is held only while not bypassed (v0.9.1)
     PitchShifter shift_;
     DelayLine pre_;
     Biquad inHp_, shHp_, shLp_;

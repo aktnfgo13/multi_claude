@@ -7,6 +7,7 @@
 #include "dsp/filters/Biquad.h"
 #include "dsp/reverb/PremiumSpace.h"
 #include "engine/EffectFactory.h"
+#include "engine/Engine.h"
 
 using namespace mfx;
 using namespace mfxtest;
@@ -255,7 +256,7 @@ TEST(audio, freeze_captures_holds_and_releases) {
         const double r1 = rmsDb(l, (size_t)(3 * fs), (size_t)(8 * fs)), r2 = rmsDb(l, (size_t)(50 * fs), (size_t)(58 * fs));
         record("freeze_" + id + "_rms_3_8s_db", r1, "dBFS"); record("freeze_" + id + "_rms_50_58s_db", r2, "dBFS");
         record("freeze_" + id + "_drift_db_per_min", (r2 - r1) / (52.0 / 60.0), "dB/min");
-        CHECK_MSG(std::fabs(r2 - r1) < 3.0, id << " drift " << r2 - r1);
+        CHECK_MSG(std::fabs(r2 - r1) < 0.5, id << " drift " << r2 - r1); // v0.9.1 (K-059): was < 3 dB
         // capture continuity: no jump at the freeze switch
         const double around = maxStep(l, (size_t)(1.3 * fs), (size_t)(1.7 * fs)), steady = maxStep(l, (size_t)(1.0 * fs), (size_t)(1.3 * fs));
         record("freeze_" + id + "_switch_step_ratio", around / steady, "");
@@ -331,5 +332,168 @@ TEST(audio, premium_reverb_extremes_rates_blocks_nan_silence) {
                 CHECK(analysis::peak(z.data(), z.size()) == 0.0);
             }
         }
+    }
+}
+
+// ================================================================================================ v0.9.1 Freeze (K-059)
+namespace {
+// wet-only freeze hold: signal for 1.5 s, freeze engaged at 1.2 s while it plays, held for `hold` seconds
+St freezeHold(Effect& fx, double fs, double hold, int sig, double sizeAt = -1.0) {
+    ScopedNoDenormals ftz; // as Engine::process / the plug-in do (decaying tails are otherwise denormal-bound on x86)
+    fx.setParam("mix", 100.f); fx.setParam("decay_s", 2.f);
+    fx.prepare({fs, 256, 2});
+    const size_t n = (size_t)(fs * (2.0 + hold));
+    std::vector<float> l(n, 0.0f), r(n, 0.0f);
+    auto a = makeNoise((size_t)(1.5 * fs), 0.15, 11), b = makeNoise((size_t)(1.5 * fs), 0.15, 12);
+    const double chord[] = {82.41, 123.47, 164.81, 207.65, 246.94, 329.63}, multi[] = {110, 440, 1250, 3300, 7000};
+    for (size_t i = 0; i < a.size(); ++i) {
+        const double t = i / fs; double x = 0;
+        if (sig == 0) { l[i] = a[i]; r[i] = b[i]; continue; }
+        if (sig == 1) for (double f : chord) x += 0.06 * std::sin(2 * kPi * f * t) * std::exp(-1.2 * t);
+        if (sig == 2) for (double f : multi) x += 0.06 * std::sin(2 * kPi * f * t);
+        l[i] = r[i] = (float)x;
+    }
+    for (size_t p = 0; p < n; p += 256) {
+        if (p == (size_t)(1.2 * fs) / 256 * 256) fx.setParam("freeze", 1.f);
+        if (sizeAt > 0 && p == (size_t)(sizeAt * fs) / 256 * 256) fx.setParam("size", 100.f);
+        AudioBlock bl; bl.numChannels = 2; bl.numSamples = (int)std::min<size_t>(256, n - p); bl.ch[0] = l.data() + p; bl.ch[1] = r.data() + p;
+        fx.process(bl);
+    }
+    return {l, r};
+}
+} // namespace
+
+TEST(audio, freeze_v091_long_hold_level_spectrum_and_stereo) {
+    const double fs = 48000;
+    for (int which = 0; which < 2; ++which) {
+        const std::string id = which == 0 ? "hall" : "shimmer";
+        auto mk = [&]() -> std::unique_ptr<Effect> { if (which == 0) return std::make_unique<PremiumHall>(); auto s = std::make_unique<PremiumShimmer>(); s->setParam("shimmer", 60.f); return s; };
+        // noise, 60 s (a 300 s run was measured during development: max change 0.035 dB): total and per-band level stay put (no drift, no runaway, no resonance build-up), stereo kept
+        auto fx = mk(); auto o = freezeHold(*fx, fs, 60, 0);
+        double worst = 0, worstBand = 0;
+        const double ref = rmsDb(o.l, (size_t)(2 * fs), (size_t)(4 * fs));
+        for (double t : {30.0, 60.0}) worst = std::max(worst, std::fabs(rmsDb(o.l, (size_t)(t * fs), (size_t)((t + 2) * fs)) - ref));
+        for (double fc : {125.0, 500.0, 2000.0, 8000.0}) {
+            auto y = band(o.l, fs, fc);
+            worstBand = std::max(worstBand, std::fabs(rmsDb(y, (size_t)(60 * fs), (size_t)(62 * fs)) - rmsDb(y, (size_t)(2 * fs), (size_t)(4 * fs))));
+        }
+        record("freeze_v091_" + id + "_noise_max_level_change_db_60s", worst, "dB");
+        record("freeze_v091_" + id + "_noise_max_band_change_db_60s", worstBand, "dB");
+        record("freeze_v091_" + id + "_lr_corr_60s", corr(o.l, o.r, (size_t)(58 * fs), (size_t)(62 * fs)), "");
+        CHECK_MSG(worst < 0.5, id << " level " << worst);
+        CHECK_MSG(worstBand < 1.0, id << " band " << worstBand);
+        CHECK(std::fabs(corr(o.l, o.r, (size_t)(58 * fs), (size_t)(62 * fs))) < 0.3);
+        // multitone (110 Hz .. 7 kHz), 60 s
+        auto f2 = mk(); auto m = freezeHold(*f2, fs, 60, 2);
+        const double dm = rmsDb(m.l, (size_t)(60 * fs), (size_t)(62 * fs)) - rmsDb(m.l, (size_t)(2 * fs), (size_t)(4 * fs));
+        record("freeze_v091_" + id + "_multitone_change_db_60s", dm, "dB");
+        CHECK(std::fabs(dm) < 0.5);
+        // chord (6 partials): a frozen static loop beats slowly between nearby modes; no trend over 2 minutes (first vs second minute)
+        auto f3 = mk(); auto c = freezeHold(*f3, fs, 120, 1);
+        const double early = rmsDb(c.l, (size_t)(2 * fs), (size_t)(62 * fs)), late = rmsDb(c.l, (size_t)(62 * fs), (size_t)(122 * fs));
+        double lo = 1e9, hi = -1e9;
+        for (double t = 2; t + 2 <= 122; t += 10) { const double v = rmsDb(c.l, (size_t)(t * fs), (size_t)((t + 2) * fs)); lo = std::min(lo, v); hi = std::max(hi, v); }
+        record("freeze_v091_" + id + "_chord_trend_db_first_vs_last_minute", late - early, "dB");
+        record("freeze_v091_" + id + "_chord_2s_window_span_db", hi - lo, "dB");
+        CHECK(std::fabs(late - early) < 0.5 && hi - lo < 2.5);
+    }
+}
+
+TEST(audio, freeze_v091_size_change_while_frozen_is_held) {
+    const double fs = 48000;
+    PremiumHall a, b;
+    auto x = freezeHold(a, fs, 10, 0, 5.0), y = freezeHold(b, fs, 10, 0);
+    // Size is held while frozen: identical output to the run without the change
+    double e = 0; for (size_t i = 0; i < x.l.size(); ++i) e = std::max(e, (double)std::fabs(x.l[i] - y.l[i]));
+    record("freeze_v091_size_change_while_frozen_max_diff", e, "");
+    CHECK(e == 0.0);
+}
+
+// ================================================================================================ v0.9.1 Shimmer pitch engine
+TEST(audio, shimmer_v091_aligned_shifter_removes_crossfade_cancellation) {
+    for (double fs : {44100.0, 48000.0, 96000.0}) {
+        for (double semis : {12.0, 7.0, 19.0, -12.0}) {
+            double worst[2] = {0, 0}; int bad[2] = {0, 0};
+            for (int mode = 0; mode < 2; ++mode) {
+                for (double f = 70; f <= 3000; f *= 1.0595) {
+                    PitchShifter p; p.prepare(fs, 50.0); p.setMode(mode); p.setRatio(std::pow(2.0, semis / 12.0)); p.reset();
+                    auto x = makeSine(fs, f, 0.3, (size_t)(fs * 1.2));
+                    std::vector<float> y(x.size());
+                    for (size_t i = 0; i < x.size(); ++i) { y[i] = p.process(x[i], 0); p.advance(); }
+                    const size_t W = (size_t)std::max(fs * 0.005, 2.0 * fs / (f * std::pow(2.0, semis / 12.0)));
+                    double mx = 0, mn = 1e9;
+                    for (size_t k = (size_t)(0.2 * fs); k + W < y.size(); k += W / 2) {
+                        double s = 0; for (size_t i = k; i < k + W; ++i) s += (double)y[i] * y[i];
+                        s = std::sqrt(s / W); mx = std::max(mx, s); mn = std::min(mn, s);
+                    }
+                    const double rip = 20 * std::log10(mx / (mn + 1e-12));
+                    worst[mode] = std::max(worst[mode], rip); if (rip > 6.0) ++bad[mode];
+                }
+            }
+            const std::string id = std::to_string((int)fs) + "_" + std::to_string((int)semis);
+            record("shimmer_v091_shift_worst_ripple_db_v1_" + id, worst[0], "dB");
+            record("shimmer_v091_shift_worst_ripple_db_v2_" + id, worst[1], "dB");
+            record("shimmer_v091_shift_freqs_over6db_v1_" + id, bad[0], "of 58");
+            CHECK_MSG(worst[1] < 1.5 && bad[1] == 0, id << " v2 worst " << worst[1]);
+            CHECK(bad[0] > 10); // the v0.9.0 engine is kept as it was (reference for the comparison)
+        }
+    }
+    // pitch accuracy unchanged in v2
+    PitchShifter p; p.prepare(48000, 50.0); p.setMode(PitchShifter::kV2Aligned); p.setRatio(std::pow(2.0, 7.0 / 12.0)); p.reset();
+    auto x = makeSine(48000, 440, 0.3, 48000 * 4);
+    std::vector<float> y(x.size());
+    for (size_t i = 0; i < x.size(); ++i) { y[i] = p.process(x[i], 0); p.advance(); }
+    const double f0 = 440 * std::pow(2.0, 7.0 / 12.0); double best = 0, bf = 0;
+    for (double f = f0 * 0.995; f < f0 * 1.005; f += 0.02) { const double v = ampAt(y, 48000, 1 << 17, f, 48000); if (v > best) { best = v; bf = f; } }
+    record("shimmer_v091_v2_cents_err_7", 1200 * std::log2(bf / f0), "cents");
+    CHECK(std::fabs(1200 * std::log2(bf / f0)) < 1.0);
+}
+
+TEST(audio, shimmer_v091_legacy_saves_keep_v1_and_v2_is_stable) {
+    PremiumShimmer s;
+    float v = -1; CHECK(s.legacyValueForMissingParam(PremiumShimmer::kPitchEngine, v) && v == 0.0f);
+    CHECK(s.params().getInt(PremiumShimmer::kPitchEngine) == 1); // new instances: aligned engine
+    // v2, feedback structure, all intervals: 20 s of noise + 20 s silence -> finite, bounded, decaying
+    for (int iv = 0; iv < 5; ++iv) {
+        PremiumShimmer t; t.setParam("interval", (float)iv); t.setParam("shimmer", 100.f); t.setParam("decay_s", 30.f); t.setParam("mix", 100.f);
+        t.prepare({48000, 512, 2});
+        auto x = makeNoise(48000 * 40, 0.5, 9 + iv);
+        for (size_t i = 48000 * 20; i < x.size(); ++i) x[i] = 0.0f;
+        auto o = run(t, x, x, 512);
+        const double pk = analysis::peak(o.l.data(), o.l.size());
+        record("shimmer_v091_v2_peak_interval" + std::to_string(iv), pk, "");
+        CHECK(allFinite(o.l) && allFinite(o.r) && pk < 2.0);
+        CHECK(rmsDb(o.l, 48000 * 37, 48000 * 40) < rmsDb(o.l, 48000 * 15, 48000 * 20) - 6.0);
+    }
+}
+
+TEST(audio, freeze_v091_bypass_releases_freeze_and_tail_decays) {
+    const double fs = 48000;
+    for (const char* type : {"reverb_hall_premium", "reverb_shimmer"}) {
+        Engine e; e.prepare(fs, 256);
+        const int slot = e.addEffect(createEffect(type));
+        Effect* fx = e.effect(e.allSlotsInOrder()[0]);
+        fx->setParam("mix", 40.f); fx->setParam("decay_s", 3.f);
+        auto nz = makeNoise((size_t)(2 * fs), 0.1, 21);
+        const size_t n = (size_t)(16 * fs);
+        std::vector<float> l(n), r(n), in(256, 0.0f);
+        for (size_t p = 0; p < n; p += 256) {
+            const double t = p / fs;
+            if (t >= 1.5 && t < 1.5 + 256 / fs) fx->setParam("freeze", 1.f);
+            if (t >= 5.0 && t < 5.0 + 256 / fs) e.setBypass(slot, true);
+            if (t >= 12.0 && t < 12.0 + 256 / fs) e.setBypass(slot, false);
+            for (int i = 0; i < 256; ++i) in[i] = p + i < nz.size() ? nz[p + i] : 0.0f;
+            const float* ip[1] = {in.data()}; float* op[2] = {l.data() + p, r.data() + p};
+            e.process(ip, 1, op, 2, 256);
+        }
+        const double frozen = rmsDb(l, (size_t)(3 * fs), (size_t)(4.5 * fs)), after1 = rmsDb(l, (size_t)(5.0 * fs), (size_t)(5.3 * fs));
+        const double late = rmsDb(l, (size_t)(10 * fs), (size_t)(11 * fs));
+        record(std::string("freeze_v091_bypass_") + type + "_frozen_db", frozen, "dBFS");
+        record(std::string("freeze_v091_bypass_") + type + "_5s_after_bypass_db", late, "dBFS");
+        CHECK(after1 > frozen - 6.0);          // no abrupt cut: the held pad starts to decay, not vanish
+        CHECK(late < frozen - 60.0);           // and is gone a few seconds later (not held forever)
+        CHECK(maxStep(l, (size_t)(4.9 * fs), (size_t)(5.5 * fs)) < 1.5 * maxStep(l, (size_t)(3 * fs), (size_t)(4.5 * fs)));
+        // un-bypass with Freeze still on: the reverb re-engages Freeze (holds what is there; documented behaviour)
+        CHECK(allFinite(l) && allFinite(r));
     }
 }

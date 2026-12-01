@@ -1,24 +1,29 @@
 # AI 프로젝트 인수인계 (MFX Claude)
 
-- 갱신일: 2026-11-26 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.9.0** (구현 커밋은 `git log`, 직전 v0.8 = `dccc7ec`)
+- 갱신일: 2026-12-01 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.9.1** (구현 커밋은 `git log`, v0.9.0 = `7335c38`)
 - 대상: ChatGPT / Claude / Codex 등 후속 개발 AI. 추측하지 말고 이 문서와 링크된 파일을 근거로 진행하세요.
 
 ## Quick Context
-- 제품: 기타 멀티이펙터 **MFX Claude 0.9.0** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
+- 제품: 기타 멀티이펙터 **MFX Claude 0.9.1** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
+- **v0.9.1 안정화 (신규 이펙트 없음)**:
+  - K-059 해결: Freeze 중 변조 0 + 정수 샘플 읽기 → 무손실 루프. 60 s 노이즈 변화 v0.9.0 −3.1/−3.6 dB(8 kHz −19 dB) → +0.03/+0.07 dB, 300 s 0.035 dB.
+  - Shimmer `pitch_engine` 파라미터 추가(맨 뒤, v2 상관 정렬이 새 인스턴스 기본, 저장값·프리셋 14는 v1): 크로스페이드 역위상 상쇄 제거, 최대 리플 9–24 → 0.6 dB.
+  - Bypass하면 Freeze 해제 → 꼬리 자연 감쇠(`Effect::setTrailsBypassed`, 사용자 결정). 프리즈 중 Size 변경은 해제 후 적용.
+  - v0.9.0과 비트 동일 122/122(프리셋 01–14, 기존 이펙트 전부, Hall/Spring 비기본 설정, Shimmer v1). C++ 156/156.
 - v0.9 신규 리버브(새 타입 3종, 기존 `reverb` 5모드·`reverb_plate_premium` 무변경) — `src/dsp/reverb/PremiumSpace.*`:
   - `reverb_spring_premium`: FDN 이름 바꾸기가 아닌 **분산(dispersive) 스프링** — 탱크 2개, 각 루프 = 지연 Td(55−20·character ms) → stretched all-pass 60단(K = fs/2fC) → fC 4차 LP → Tone → 피드백.
     HF 보조 루프(1차 AP 20단) + 입력 Drive(tanh, 정규화) + 출력 HP 90 Hz. 측정: 도착 지연 300 Hz 50.0 / 1 kHz 53.1 / 3 kHz 55.3 ms(주파수 따라 증가 = 처프), RT60 오차 ≤ 8 %.
   - `reverb_hall_premium`: ER 12탭/채널(크기 비례, L/R 상이) + 16선 FDN(Walsh–Hadamard, 입력 확산 4단, 선별 이득 + 250 Hz/4 kHz 셸프로 대역별 RT60),
     smooth-random 변조(기본 50 % / 0.5 Hz), Size는 제어율 one-pole + **샘플 단위 글라이드·슬루 제한 0.06**(클릭 없음). RT60 1/3/8 s 설정 → 1 kHz 오차 < 15 %.
   - `reverb_shimmer`: 같은 FDN + 듀얼 탭 sin² 창 피치 시프터(50 ms, ±1 cents 이내, AM 리플 0.14 dB). 구조 Feedback(루프 안: 옥타브가 쌓임) / Pre(입력만 시프트). 간격 +12/+7/+19/+5/−12.
-  - Freeze(Hall·Shimmer): 80 ms 램프로 입력 차단 + 루프 손실 0, 드라이는 그대로. 60 s 드리프트 −2.6 / −3.3 dB/분(K-059), 해제 후 정상 감쇠.
+  - Freeze(Hall·Shimmer): 80 ms 램프로 입력 차단 + 루프 손실 0, 드라이는 그대로. v0.9.1부터 드리프트 없음(K-059 해결), 해제 후 정상 감쇠.
   - Ducking(세 타입 공통 `WetDucker`): 웻만 감쇠(드라이 오차 0), 연주 중 −12 dB 설정 → −12.0 dB, 1.5 s 뒤 꼬리 −0.19 dB, 게인 스텝 ≤ 0.0009/샘플.
   - **Plate v2: 채택 안 함** — 프로토타입에서 에코 밀도는 개선(NED150 0.745→0.945)됐지만 꼬리 피키니스 악화(8.4→9.95 dB)·트랜지언트 감소로 증거 혼재. v1 유지(DECISION_LOG D-072).
 - CPU(스테레오 48 kHz, x86): Hall 2.8 % · Shimmer 2.4 % · Spring 1.7 % (Plate v1 1.1 %, 구형 reverb 1.0 %). 메모리: Hall 1.26 MiB(48 kHz)/5.0 MiB(192 kHz), Shimmer 1.3 MiB(48 kHz). 보고 지연 0(시프터 내부 지연 25 ms는 웻 경로에만).
 - 호환성: 팩토리 01–12, 구형 reverb 5모드, 기존 이펙트 전부 v0.8과 비트 동일(107 렌더 `cmp`). 새 프리셋 13(Spring Surf Clean)·14(Shimmer Hall Ambient).
 - 검증 환경: Linux x86_64 (C++ 151/151, ASan 0건, pluginval 7 PASS(GUI 제외·타임아웃 연장, K-054), 호스트 레이아웃 테스트 PASS), Linux arm64 VM on 사용자 Mac(결과는 `tests/results/arm64_linux_vm_tests_v09.txt` — macOS 네이티브 아님). macOS 네이티브 v0.5–v0.9 미확인.
-- 미해결: K-053(Logic 오토메이션), K-059(Freeze 장기 레벨 드리프트), K-060(Spring 고역 처프·모달 밀도 청취 미검증), K-061(Shimmer 시프터 창 아티팩트 청취), K-055/K-056/K-057/K-058, K-047/K-050.
-- 다음 우선순위(v0.10): Mac/Logic 확인(K-053·리버브 3종) → 청취 튜닝(Spring·Shimmer) → Freeze 레벨 보정 → 출시 준비(설치·서명·Windows·매뉴얼) → 하드웨어 ARM 최적화(FDN NEON).
+- 미해결: K-053(Logic 오토메이션), K-060(Spring 청취), K-061(Shimmer 다성·트랜지언트 한계, 청취), K-063(코어 FTZ 의존), K-064(프리셋 전환 스필오버 없음), K-055/K-056/K-057/K-058, K-047/K-050.
+- 다음 우선순위(v0.10 Premium Pitch): Logic 청취(v0.9.1 Freeze·Shimmer v2) → 피치 엔진(다성 품질·트랜지언트 보존, PitchShifter 인터페이스 재사용) → 출시 준비 → ARM 최적화.
 - 읽을 파일: `AGENTS.md` → 이 문서 → `docs/KNOWN_ISSUES.md` → `docs/DSP_SPECIFICATION.md`(Premium Reverb v0.9 절) → `docs/PARAMETER_SPECIFICATION.md` §3·§4.
 
 ## A. 프로젝트 개요
@@ -159,6 +164,10 @@ src/plugin    JUCE AudioProcessor/Editor (얇은 래퍼)       src/ui  JUCE 컴�
 | `presets/factory/13_Spring_Surf_Clean.json`, `14_Shimmer_Hall_Ambient.json` (신규) | |
 | `tests/results/reverb_metrics_v09.json`, `sanitizer_asan_v09.txt`, `pluginval_vst3_linux_strict7_v09.txt` | 측정·검증 로그 |
 UI: 전용 화면 없음 — 기존 ChainView 추가 메뉴·ParamPanel 일반 컨트롤에 자동 노출, 파라미터 ≤ 17개라 v0.8 호스트 확장(슬롯당 24) 안에서 전부 오토메이션 가능.
+
+## E-9.1 v0.9.1 검증 요약 (Linux x86_64, Release)
+C++ 156/156(+5: freeze_v091 ×3, shimmer_v091 ×2), v0.9.0 대비 비트 동일 122/122, ASan(변경 영역) 결과 `tests/results/sanitizer_asan_v091.txt`.
+Mac v0.9.0 결과(사용자 실행) 커밋: `tests/results/*_20261126-130556.txt`. 상세: `docs/INTEGRATION_REPORT.md` 마지막 절.
 
 ## E-9. v0.9 검증 요약 (Linux x86_64, Release)
 C++ 151/151, ASan 0건, v0.8 대비 비트 동일 107/107(팩토리 01–12·구형 reverb·모든 기존 이펙트), pluginval 7 PASS(GUI 제외), 헤드리스 호스트 레이아웃 PASS.

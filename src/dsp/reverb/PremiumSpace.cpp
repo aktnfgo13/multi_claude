@@ -71,7 +71,10 @@ void FdnCore::updateGains() {
 void FdnCore::process(float inL, float inR, float extra, float& outL, float& outR) {
     // freeze ramp (80 ms): input fades out, loop losses fade out
     if (freeze_ != freezeTarget_) freeze_ = freezeTarget_ > freeze_ ? std::min(freezeTarget_, freeze_ + freezeStep_) : std::max(freezeTarget_, freeze_ - freezeStep_);
-    if (++ctl_ >= 32) { // size smoothing at control rate (one-pole, slew-limited), gains follow the actual lengths
+    if (freeze_ > 0.0) { // frozen (or ramping): Size is held - a gliding length would cross whole-sample reads (K-059)
+        for (int i = 0; i < kN; ++i) lenStep_[i] = 0.0;
+        ctl_ = 31; // re-evaluate on the first sample after release
+    } else if (++ctl_ >= 32) { // size smoothing at control rate (one-pole, slew-limited), gains follow the actual lengths
         ctl_ = 0;
         bool moved = false;
         for (int i = 0; i < kN; ++i) {
@@ -99,12 +102,17 @@ void FdnCore::process(float inL, float inR, float extra, float& outL, float& out
     }
     const float inGain = 1.0f - f;
     const float dL = v[0] * inGain, dR = v[1] * inGain, ex = extra * inGain;
-    // read the lines (smooth-random modulation, reduced while frozen)
+    // read the lines (smooth-random modulation). Freeze (v0.9.1, K-059): during the 80 ms ramp the modulation fades out
+    // and every read position glides to the nearest whole sample, so the frozen loop reads exact samples - a fractional
+    // Hermite read is a low-pass (about -19 dB at 8 kHz after 50 s of circulation in v0.9.0). With freeze off (f = 0)
+    // the read positions and modulation depth are exactly those of v0.9.0.
     float o[kN];
-    const double md = modDepth_ * (1.0 - 0.7 * f);
+    const double md = modDepth_ * (1.0 - f);
     for (int i = 0; i < kN; ++i) {
         const double m = md > 0.0 ? md * mod_.value(i * 0.618 + 0.11 * i * i) : 0.0;
-        o[i] = lines_[i >> 1].read((float)std::max(4.0, len_[i] + m), i & 1);
+        double d = len_[i];
+        if (f > 0.0f) { const double whole = std::round(d); d = f >= 1.0f ? whole : d + f * (whole - d); }
+        o[i] = lines_[i >> 1].read((float)std::max(4.0, d + m), i & 1);
     }
     // outputs: two orthogonal Hadamard rows -> decorrelated L/R without anti-phase tricks
     float l = 0, r = 0;
@@ -132,15 +140,48 @@ void FdnCore::process(float inL, float inR, float extra, float& outL, float& out
 void PitchShifter::prepare(double fs, double windowMs) {
     w_ = windowMs * 0.001 * fs;
     dMin_ = 4.0;
-    buf_.prepare((int)(w_ + dMin_) + 16);
+    pMax_ = (int)std::lround(0.020 * fs);   // v2 alignment range: one period down to 50 Hz
+    corrN_ = (int)std::lround(0.0107 * fs); // v2 correlation length (512 samples at 48 kHz)
+    buf_.prepare((int)(w_ + dMin_) + pMax_ + corrN_ + 16);
 }
-void PitchShifter::reset() { buf_.reset(); phase_ = 0.0; }
+void PitchShifter::reset() {
+    buf_.reset(); phase_ = 0.0;
+    for (int c = 0; c < 2; ++c) { prevP_[c][0] = 0.0; prevP_[c][1] = 0.5; delta_[c][0] = delta_[c][1] = 0.0; }
+}
+// best re-start offset (0..pMax) for a tap whose base delay is dNew, matched against the other tap at dRef.
+// The segment compared is the one the tap is about to read: newer samples when shifting up, older when down.
+double PitchShifter::align(int c, double dNew, double dRef) const {
+    const int dir = ratio_ >= 1.0 ? -1 : 1;
+    const int n = corrN_, r0 = (int)std::lround(dRef), b0 = (int)std::lround(dNew);
+    auto score = [&](int k, int stride) {
+        double xy = 0, xx = 1e-20, yy = 1e-20;
+        for (int j = 0; j < n; j += stride) {
+            const float a = buf_.readInt(b0 + k + dir * j, c), b = buf_.readInt(r0 + dir * j, c);
+            xy += (double)a * b; xx += (double)a * a; yy += (double)b * b;
+        }
+        return xy / std::sqrt(xx * yy);
+    };
+    int best = 0; double bs = -2.0;
+    for (int k = 0; k < pMax_; k += 4) { const double v = score(k, 4); if (v > bs) { bs = v; best = k; } }
+    const int lo = std::max(0, best - 3), hi = std::min(pMax_ - 1, best + 3);
+    for (int k = lo; k <= hi; ++k) { const double v = score(k, 1); if (v > bs) { bs = v; best = k; } }
+    return (double)best;
+}
 float PitchShifter::process(float x, int c) {
     buf_.push(x, c);
     double p1 = phase_ + offset_ * c; p1 -= std::floor(p1);
     double p2 = p1 + 0.5; p2 -= std::floor(p2);
     const double w1 = std::sin(kPi * p1), w2 = std::sin(kPi * p2);
-    return (float)(w1 * w1) * buf_.read((float)(dMin_ + p1 * w_), c) + (float)(w2 * w2) * buf_.read((float)(dMin_ + p2 * w_), c);
+    if (mode_ != kV2Aligned)
+        return (float)(w1 * w1) * buf_.read((float)(dMin_ + p1 * w_), c) + (float)(w2 * w2) * buf_.read((float)(dMin_ + p2 * w_), c);
+    const double p[2] = {p1, p2};
+    for (int k = 0; k < 2; ++k) {
+        if (std::fabs(p[k] - prevP_[c][k]) > 0.5) // this tap just wrapped: its weight is 0 -> re-position silently
+            delta_[c][k] = align(c, dMin_ + p[k] * w_, dMin_ + delta_[c][1 - k] + p[1 - k] * w_);
+        prevP_[c][k] = p[k];
+    }
+    return (float)(w1 * w1) * buf_.read((float)(dMin_ + delta_[c][0] + p1 * w_), c)
+         + (float)(w2 * w2) * buf_.read((float)(dMin_ + delta_[c][1] + p2 * w_), c);
 }
 void PitchShifter::advance() {
     buf_.advance();
@@ -193,7 +234,8 @@ void PremiumHall::onParametersChanged(bool imm) {
     fdn_.setDecay(params_.get(kDecay), params_.get(kBass), params_.get(kTreble), 250.0, 4000.0);
     fdn_.setDiffusion(params_.get(kDiffusion) / 100.0);
     fdn_.setModulation(params_.get(kModDepth) / 100.0 * 0.6, params_.get(kModRate));
-    fdn_.setFreeze(params_.getInt(kFreeze) != 0);
+    freezeParam_ = params_.getInt(kFreeze) != 0;
+    fdn_.setFreeze(freezeParam_ && !bypassed_);
     inHp_.design(FilterType::HighPass, fs, params_.get(kLowCut), 0.7071);
     inLp_.design(FilterType::LowPass, fs, std::min((double)params_.get(kHighCut), 0.45 * fs), 0.7071);
     duck_.set(params_.get(kDuck), params_.get(kDuckThr));
@@ -347,6 +389,8 @@ PremiumShimmer::PremiumShimmer() {
     params_.add({"duck_db", "Ducking", 0, 24, 0, ParamUnit::Decibels});
     params_.add({"duck_threshold_db", "Duck Threshold", -60, 0, -30, ParamUnit::Decibels});
     params_.add({"level_db", "Output Level", -24, 12, 0, ParamUnit::Decibels});
+    static const char* kEng[] = {"v1 (v0.9)", "v2 Aligned"};
+    ParamInfo pe{"pitch_engine", "Pitch Engine", 0, 1, 1, ParamUnit::Choice}; pe.choices = kEng; pe.numChoices = 2; params_.add(pe);
 }
 void PremiumShimmer::onPrepare(const ProcessSpec& spec) {
     const double fs = spec.sampleRate;
@@ -367,11 +411,13 @@ void PremiumShimmer::onParametersChanged(bool imm) {
     static const double semis[] = {12, 7, 19, 5, -12};
     shift_.setRatio(std::pow(2.0, semis[clampv(params_.getInt(kInterval), 0, 4)] / 12.0));
     structure_ = params_.getInt(kStructure);
+    shift_.setMode(params_.getInt(kPitchEngine));
     fdn_.setSize(0.4 + 1.2 * params_.get(kSize) / 100.0, imm);
     fdn_.setDecay(params_.get(kDecay), 1.0, 0.6, 250.0, 4000.0);
     fdn_.setDiffusion(0.85);
     fdn_.setModulation(params_.get(kModDepth) / 100.0 * 0.6, 0.25);
-    fdn_.setFreeze(params_.getInt(kFreeze) != 0);
+    freezeParam_ = params_.getInt(kFreeze) != 0;
+    fdn_.setFreeze(freezeParam_ && !bypassed_);
     inHp_.design(FilterType::HighPass, fs, params_.get(kLowCut), 0.7071);
     shHp_.design(FilterType::HighPass, fs, 250.0, 0.7071);
     shLp_.design(FilterType::LowPass, fs, std::min((double)params_.get(kTone), 0.45 * fs), 0.7071);

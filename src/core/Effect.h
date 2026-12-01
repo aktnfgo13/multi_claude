@@ -48,6 +48,10 @@ public:
     /// processing them while bypassed (input faded to silence) so tails ring out ("trails").
     /// Only honoured for zero-latency effects.
     virtual bool hasTail() const { return false; }
+    /// Called on the audio thread before process() while the engine runs a hasTail() effect in its trails path:
+    /// true while the slot is bypassed (input faded to silence). Default: ignored. (v0.9.1: the premium reverbs
+    /// release Freeze while bypassed so the held pad decays like any other tail.)
+    virtual void setTrailsBypassed(bool /*bypassed*/) {}
     /// Host tempo for synced effects (called on audio thread before process()).
     virtual void setTempo(double /*bpm*/) {}
 

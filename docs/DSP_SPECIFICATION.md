@@ -378,6 +378,19 @@ Pre 구조: 입력만 시프트(게인 1). FDN: setDecay(T, 1.0, 0.6), 확산 0.
 측정: 시프트 오차 +12/+7/+19/−12 → 0.00/0.02/−0.007/0.00 cents, AM 리플 0.14 dB; 3.5 s 뒤 옥타브 대역(330 Hz 기준) Feedback +3.3/+3.6 dB, Pre −1.7/−30.9 dB;
 잡음 20 s + 무음 40 s(shimmer 100, decay 30) 피크 1.90, 유한, 55–60 s RMS −73 dBFS.
 
+### v0.9.1 안정화 (K-059 Freeze, Shimmer pitch_engine v2, Bypass)
+* **Freeze (FdnCore)**: 램프 f(80 ms) 동안 변조 깊이 = md·(1−f), 읽기 위치 d = len + f·(round(len) − len), f = 1에서 정확히 round(len).
+  루프 = 정수 지연 + Hadamard(직교) + 보간 입력(손실 0) → 무손실. 프리즈 중 Size 글라이드 정지(D-081). f = 0 경로는 v0.9.0과 동일 연산(비트 동일 확인).
+  원인 측정(v0.9.0, 노이즈, 60 s 유지): 전체 −3.1 dB(Hall)/−3.6 dB(Shimmer), 8 kHz 대역 −19 dB, 125 Hz 대역 ≈ 0 → 보간·변조의 고역 손실.
+  수정 후: 노이즈 300 s 변화 0.035 dB(개발 측정), 60 s 대역별 ≤ 0.07 dB(Hall)/0.36 dB(Shimmer), 멀티톤 60 s 0.21/0.07 dB, 코드(6음) 2분 추세 ≤ 0.03 dB
+  (2 s 창은 정지 모드 사이 맥놀이로 1.2/0.5 dB 오르내림 — 추세 아님), L/R 상관 ≈ 0, 44.1/96 kHz 동일.
+* **PitchShifter v2 (`pitch_engine` = 1, 새 인스턴스 기본; 저장값에 없으면 0 = v1)**: 각 탭이 창 가중치 0에서 재시작할 때 0..pMax(20 ms) 오프셋 δ를
+  다른 탭과의 정규화 상호상관(길이 10.7 ms; 상향 시프트는 새 샘플 쪽, 하향은 오래된 쪽)으로 선택(4샘플 간격 → ±3 정밀). 지연 = dMin + δ + p·w, 가중치 sin² 그대로.
+  측정(사인 70 Hz–3 kHz, 반음 간격): 최대 리플 v1 9.1–21.6 dB → v2 0.61 dB(+12/+7/+19/−12, 44.1/48/96 kHz). 코드(E 메이저 6음) 목표 외 에너지 v1 −0…−19 → v2 −12…−36 dB.
+  Shimmer 출력(Pre, 302 Hz, 옥타브 대역 4 ms 포락선): 폭 9.8 → 0.6 dB. 음정 오차 < 1 cent 유지. 웻 내부 지연 평균 +10 ms(25 → 최대 45 ms, 보고 지연 0).
+* **Bypass**: 엔진 trails 경로가 `setTrailsBypassed(byp)` 호출 → Hall·Shimmer는 Freeze를 해제(80 ms 램프 후 정상 감쇠). 프리즈 −36 dBFS → 바이패스 5 s 뒤 −143 dBFS.
+* **Denormal**: 코어는 FTZ를 설정하지 않음 — `Engine::process`/플러그인이 설정(K-063).
+
 ### Freeze / Ducking 측정 (`test_reverb_v09`)
 Freeze(잡음 재생 중 전환): 전환 스텝 비 1.02(Hall)/0.89(Shimmer), 60 s 드리프트 −2.6/−3.3 dB/분(K-059), 프리즈 중 새 3 kHz 프레이즈 미포착(−66/−85 dB), 드라이 통과, 해제 후 −200 dBFS까지 감쇠.
 Ducking(−12 dB, 임계 −30 dB): 드라이 오차 0, 연주 중 −12.0 dB, 꼬리 −0.19 dB, 게인 스텝 ≤ 0.0009/샘플.

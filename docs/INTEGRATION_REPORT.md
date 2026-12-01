@@ -265,3 +265,22 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | Plate v1 (참고) | 3.10 / 2.85 / 2.51 / 1.87 | 0.56 / 0.75 | −0.01 | 8.89 dB |
 | 구형 Hall T=3 (참고) | 3.01 / 2.85 / 1.94 / 0.57 | 0.53 / 0.96 | −0.05 | 7.37 dB |
 | 구형 Spring (참고) | 2.10 / 1.85 / 0.92 / 0.30 | 0.58 / 0.33 | −0.01 | 13.4 dB |
+
+---
+# 추가: v0.9.1 Reverb Stability & Freeze Refinement (2026-12-01)
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| 기준: `7335c38`, Mac 사본 = 같은 커밋(미커밋 Mac 로그 3개 보존 후 커밋) | 확인 | `tests/results/*_20261126-130556.txt` |
+| K-059 Freeze 드리프트 (노이즈 60 s: v0.9.0 Hall −3.09 / Shimmer −3.58 dB, 8 kHz −19.2/−19.6 dB → v0.9.1 +0.03/+0.07 dB, 8 kHz +0.07/+0.13 dB) | PASS | `freeze_v091_long_hold_level_spectrum_and_stereo`, 개발 측정 300 s 0.035 dB |
+| 멀티톤 60 s ±0.5 dB, 코드 2분 추세 ≤ 0.03 dB, L/R 상관 ≈ 0, 44.1/96 kHz | PASS | 동 테스트 + 개발 측정 |
+| 프리즈 중 Size 변경 보류(출력 동일), 전환·해제 무클릭 | PASS | `freeze_v091_size_change_while_frozen_is_held`, `freeze_captures_holds_and_releases`(드리프트 < 0.5 dB로 강화) |
+| Bypass 시 Freeze 해제 → 감쇠 (−36 dBFS → 5 s 뒤 −143 dBFS), 무클릭 | PASS | `freeze_v091_bypass_releases_freeze_and_tail_decays` |
+| Shimmer v2 시프터: 최대 리플 v1 9.1–21.6 dB → 0.61 dB (4간격 × 3 SR), 음정 < 1 cent, 장시간 안정(5간격) | PASS | `shimmer_v091_*` |
+| 빠른 Freeze 토글(60 ms), Freeze+Ducking, 모노 입력, 바이패스 꼬리 | PASS (개발 측정, 엔진 경로) | `/tmp` 하니스 — 수치는 DSP_SPECIFICATION v0.9.1 절 |
+| 프리셋 전환 | 3 ms 페이드 후 교체(클릭 없음), 꼬리 스필오버 없음 | K-064 |
+| v0.9.0 비트 동일: 프리셋 01–14(2신호), 기존 이펙트 전부(블록 64/256), Hall 비기본 3, Shimmer v1 4, 구형 reverb 5 | PASS 122/122 | v0.9.0 빌드 vs 후보 `cmp` |
+| Shimmer 새 인스턴스 기본(v2) 소리 변화 | 의도된 변화 | D-079 |
+| C++ 전체 | PASS 156/156 | `cpp_tests.json` |
+| ASan+UBSan (변경 영역) | PASS 0건 | `sanitizer_asan_v091.txt` |
+| CPU (48 kHz 스테레오, 같은 머신 교대 2회): Hall 3.47–3.57 → 3.61 %, Shimmer 3.13–3.27 → 3.71–3.96 %, Spring·Plate 변화 없음 | 측정 | `per_effect_cost` |
+| macOS v0.9.1 빌드·auval / Logic 청취 | 아래 Mac 결과 참조 / NOT TESTED | K-062 |

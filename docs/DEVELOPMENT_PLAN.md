@@ -72,6 +72,10 @@ Freeze(Hall·Shimmer), 웻 전용 Ducking(3종), 프리셋 13–14. Plate v2는 
 v0.10 방향: ① Mac/Logic 확인(K-053, K-062) ② Spring·Shimmer 청취 튜닝, Freeze 드리프트(K-059) ③ 실측(스프링 탱크 IR·실제 DI)
 ④ 출시 준비(설치 패키지·코드 서명·Windows 빌드·사용자 매뉴얼) ⑤ ARM: FDN 16선 NEON 벡터화·메모리 예산(Hall 1.26 MiB@48 kHz).
 
+## v0.9.1 Reverb Stability & Freeze Refinement (2026-12-01)
+신규 이펙트 없음. K-059(Freeze 드리프트) 원인 = 프리즈 중 분수 보간·변조의 고역 손실 → 정수 읽기로 해결. Shimmer 시프터 크로스페이드 상쇄 → `pitch_engine` v2(상관 정렬).
+Bypass 시 Freeze 해제. v0.9.0과 비트 동일(프리즈 꺼짐·기존 저장값). v0.10 = Premium Pitch (다성·트랜지언트·포먼트, 하드웨어 비용 기준 포함).
+
 ## 다음 마일스톤
 1. M1 (Mac, 사용자): `scripts/macos_build_install_verify.sh` → auval → Logic 체크리스트(BUILD_GUIDE §2) → 결과 로그 전달.
 2. M1b (청취, 사용자): `audio/compare_drive_v2/abx` 블라인드 청취, 프리셋 02/03/05 확인, Custom Drive v2 노브 감각 피드백.

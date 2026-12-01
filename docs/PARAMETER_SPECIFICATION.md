@@ -92,6 +92,9 @@ v2에서 값을 그대로 두면 02/03 프리셋의 출력이 14–19 dB 낮아�
   레거시 값 훅이 필요 없습니다(저장 데이터에 없으면 기본값 = 기존 동작).
 * 새 타입: `delay_tape_premium`, `delay_bbd_premium`, `comp_fet`. 기존 프리셋은 이 타입을 포함하지 않으므로 자동 활성화되지 않습니다.
 
+### v0.9.1: 추가 파라미터
+`reverb_shimmer.pitch_engine` (index 15, Choice: 0 = v1 (v0.9), 1 = v2 Aligned, 기본 1). 저장값·프리셋에 없으면 0(`legacyValueForMissingParam`) → v0.9.0과 비트 동일. 호스트 레이아웃: 슬롯 기본 16개 안(index 15)이라 기존 ID 그대로 자동화 가능.
+
 ### v0.9: 새 타입
 `reverb_hall_premium`(17), `reverb_spring_premium`(10), `reverb_shimmer`(15) — 기존 타입 파라미터 변경 없음. `freeze`는 Toggle, `interval`·`structure`는 Choice(항목 추가 시 K-021 정책).
 
@@ -102,7 +105,7 @@ v2에서 값을 그대로 두면 02/03 프리셋의 출력이 14–19 dB 낮아�
   밴드 타입 5개는 16–20 → Logic 자동화 대상 아님).
 * 호스트 자동화는 슬롯당 앞 16개 파라미터만 노출(`kParamsPerSlot` = 16). `delay`의 `time_r_ms`(인덱스 16)는 자동화 불가(K-048).
 
-## 3. 이펙트별 파라미터 (자동 생성, v0.9)
+## 3. 이펙트별 파라미터 (자동 생성, v0.9.1)
 
 ### `utility` — Gain / Volume
 
@@ -664,6 +667,7 @@ v2에서 값을 그대로 두면 02/03 프리셋의 출력이 14–19 dB 낮아�
 | `duck_db` | Ducking | 0…24 | 0 | dB | linear |
 | `duck_threshold_db` | Duck Threshold | -60…0 | -30 | dB | linear |
 | `level_db` | Output Level | -24…12 | 0 | dB | linear |
+| `pitch_engine` | Pitch Engine | v1 (v0.9) / v2 Aligned | 1 |  | linear |
 
 ### `delay_bbd_premium` — BBD Analog Delay
 
