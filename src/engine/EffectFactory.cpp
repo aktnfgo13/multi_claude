@@ -12,6 +12,7 @@
 #include "dsp/filters/PremiumEQ.h"
 #include "dsp/modulation/PremiumMod.h"
 #include "dsp/reverb/PremiumSpace.h"
+#include "dsp/pitch/PitchEffects.h"
 #include "dsp/cabinet/Cabinet.h"
 #include "dsp/delay/Delay.h"
 #include "dsp/drive/CustomDrive.h"
@@ -51,6 +52,9 @@ const std::vector<Entry>& entries() {
         {"delay", mk<Delay>}, {"reverb", mk<Reverb>}, {"reverb_plate_premium", mk<PremiumPlate>},
         {"delay_tape_premium", mk<TapeEcho>},
         {"reverb_hall_premium", mk<PremiumHall>}, {"reverb_spring_premium", mk<PremiumSpring>}, {"reverb_shimmer", mk<PremiumShimmer>}, {"delay_bbd_premium", mk<BbdDelay>},
+        // v0.10 Premium Pitch
+        {"pitch_shifter", mk<PitchShifterFx>}, {"octaver", mk<OctaverFx>}, {"harmonizer", mk<HarmonizerFx>},
+        {"whammy", mk<WhammyFx>}, {"micro_pitch", mk<MicroPitchFx>},
     };
     return e;
 }

@@ -129,8 +129,11 @@ private:
     struct SlotRT {
         float wet = 1.0f;          // bypass crossfade gain (1 = effect active)
         bool wasFullyBypassed = false;
-        static constexpr int kDelay = 256;
-        float dry[kMaxChannels][kDelay] = {};
+        // v0.10: 32768 (was 256) so effects with a long reported latency (the polyphonic pitch shifter: up to
+        // 16384 samples at 192 kHz) keep the bypass / dry alignment. The memory lives in Engine::dryMem_ (heap,
+        // allocated once in the constructor); reads for latencies < 256 are unchanged (bit-identical).
+        static constexpr int kDelay = 32768;
+        float* dry[kMaxChannels] = {};
         int pos = 0;
         const Effect* lastFx = nullptr; // audio thread resets the slot state when the slot gets a new effect
     };
@@ -162,8 +165,10 @@ private:
 
     // buffers
     std::vector<float> main_[kMaxChannels], laneB_[kMaxChannels];
-    static constexpr int kLaneDelay = 1024;
-    float laneDelay_[2][kMaxChannels][kLaneDelay] = {};
+    static constexpr int kLaneDelay = 32768; // v0.10: was 1024 (parallel lanes with a polyphonic pitch shifter)
+    float* laneDelay_[2][kMaxChannels] = {};
+    std::vector<float> dryMem_, laneMem_; // fixed size, allocated in the constructor (never on the audio thread)
+    void resetSlotRT(int s);                // fresh slot state, buffers re-attached and cleared
     int laneDelayPos_[2][kMaxChannels] = {};
 
     std::atomic<float> inGainDb_{0.0f}, outGainDb_{0.0f}, parMix_{0.5f};

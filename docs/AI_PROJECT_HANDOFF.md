@@ -1,10 +1,15 @@
 # AI 프로젝트 인수인계 (MFX Claude)
 
-- 갱신일: 2026-12-01 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.9.2** (구현 커밋은 `git log`, v0.9.1 = `f76c16c`)
+- 갱신일: 2026-12-02 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.10.0** (구현 커밋은 `git log`, v0.9.2 = `80d7565`)
 - 대상: ChatGPT / Claude / Codex 등 후속 개발 AI. 추측하지 말고 이 문서와 링크된 파일을 근거로 진행하세요.
 
 ## Quick Context
-- 제품: 기타 멀티이펙터 **MFX Claude 0.9.2** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
+- 제품: 기타 멀티이펙터 **MFX Claude 0.10.0** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
+- **v0.10 Premium Pitch (`src/dsp/pitch/`, 새 타입 5종)**:
+  - 공통 엔진: TD(기존 PitchShifter v2 재사용, 채널 오프셋 0) / `PvShifter`(위상 보코더, 피크 시프트 + identity locking, mid 기반 스테레오 동일 회전, 온셋 리셋, 85 ms) / `YinTracker`(실시간 YIN). Hybrid는 측정상 이점 없어 미채택(D-085), Shimmer v3 보류(D-086).
+  - `pitch_shifter`(Low Latency / Polyphonic HQ, 지연 보고), `octaver`(Clean / Vintage 피치 추종 분주), `harmonizer`(키·스케일 6종·2보이스, 단음 전용), `whammy`(익스프레션, CC 매핑 가능), `micro_pitch`(L/R 디튠·딜레이·변조·폭).
+  - 측정: 음정 < 1 c, HQ 디스토션 코드 −37.6 dB(LL −19.5), YIN B1–B5 실패 0 %, 클릭 성분 < −125 dBFS, Micro 모노 편차 1.8 dB. 청취 미검증(K-068).
+  - 엔진 정렬 버퍼 32768(힙, D-088) — PV 지연 보고 정확. v0.9.2 대비 비트 동일 116/116. C++ 170/170.
 - **v0.9.2 Custom Drive = Codex 기준 (사용자 결정, D-082)**:
   - 감사(`docs/CUSTOM_DRIVE_AUDIT_2026-12.md`): Headroom은 두 구현 모두 "높을수록 깨끗"(Codex 반전은 11-09 후보였고 최신 코드엔 없음). 차이는 범위·동작(Claude 정적 18 dB / Codex 동적 sag·로딩), Crunch 역할(니 모양 / 왜곡 양).
   - `model` 3 = Codex `b02124c` 알고리즘 충실 이식(`src/dsp/drive/CodexDriveModel.h`), 원본과 비트 동일(135조합), 저장소 안 기준 렌더 테스트. 새 인스턴스 기본, `bias`·`symmetry` 파라미터 추가(맨 뒤).
@@ -26,8 +31,8 @@
 - CPU(스테레오 48 kHz, x86): Hall 2.8 % · Shimmer 2.4 % · Spring 1.7 % (Plate v1 1.1 %, 구형 reverb 1.0 %). 메모리: Hall 1.26 MiB(48 kHz)/5.0 MiB(192 kHz), Shimmer 1.3 MiB(48 kHz). 보고 지연 0(시프터 내부 지연 25 ms는 웻 경로에만).
 - 호환성: 팩토리 01–12, 구형 reverb 5모드, 기존 이펙트 전부 v0.8과 비트 동일(107 렌더 `cmp`). 새 프리셋 13(Spring Surf Clean)·14(Shimmer Hall Ambient).
 - 검증 환경: Linux x86_64 (C++ 151/151, ASan 0건, pluginval 7 PASS(GUI 제외·타임아웃 연장, K-054), 호스트 레이아웃 테스트 PASS), Linux arm64 VM on 사용자 Mac(결과는 `tests/results/arm64_linux_vm_tests_v09.txt` — macOS 네이티브 아님). macOS 네이티브 v0.5–v0.9 미확인.
-- 미해결: K-053(Logic 오토메이션), K-060(Spring 청취), K-061(Shimmer 다성·트랜지언트 한계, 청취), K-063(코어 FTZ 의존), K-064(프리셋 전환 스필오버 없음), K-055/K-056/K-057/K-058, K-047/K-050.
-- 다음 우선순위(v0.10 Premium Pitch): Logic 청취(v0.9.1 Freeze·Shimmer v2) → 피치 엔진(다성 품질·트랜지언트 보존, PitchShifter 인터페이스 재사용) → 출시 준비 → ARM 최적화.
+- 미해결: K-053(Logic 오토메이션), K-068–K-074(Pitch 청취·지연·단음 한정 등), K-060(Spring 청취), K-061(Shimmer 다성·트랜지언트 한계, 청취), K-063(코어 FTZ 의존), K-064(프리셋 전환 스필오버 없음), K-055/K-056/K-057/K-058, K-047/K-050.
+- 다음 우선순위(v0.11): Logic 청취(Pitch 5종, Custom Drive model 3, Freeze·Shimmer v2) → 저지연 모드(K-069)·다중 음정 인식(K-071)·포먼트(K-073) 검토 → 출시 준비 → ARM 최적화(PV FFT NEON).
 - 읽을 파일: `AGENTS.md` → 이 문서 → `docs/KNOWN_ISSUES.md` → `docs/DSP_SPECIFICATION.md`(Premium Reverb v0.9 절) → `docs/PARAMETER_SPECIFICATION.md` §3·§4.
 
 ## A. 프로젝트 개요

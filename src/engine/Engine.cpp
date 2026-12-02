@@ -17,6 +17,19 @@ const char* laneName(Lane l) {
 Engine::Engine() {
     for (auto& b : bypass_) b.store(false);
     msg_.parallel = false;
+    dryMem_.assign((size_t)kMaxSlots * kMaxChannels * SlotRT::kDelay, 0.0f);
+    laneMem_.assign((size_t)2 * kMaxChannels * kLaneDelay, 0.0f);
+    for (int s = 0; s < kMaxSlots; ++s) resetSlotRT(s);
+    for (int w = 0; w < 2; ++w) for (int c = 0; c < kMaxChannels; ++c) laneDelay_[w][c] = laneMem_.data() + ((size_t)w * kMaxChannels + c) * kLaneDelay;
+}
+
+void Engine::resetSlotRT(int s) {
+    slotRT_[s] = SlotRT{};
+    for (int c = 0; c < kMaxChannels; ++c) {
+        float* p = dryMem_.data() + ((size_t)s * kMaxChannels + c) * SlotRT::kDelay;
+        std::fill(p, p + SlotRT::kDelay, 0.0f);
+        slotRT_[s].dry[c] = p;
+    }
 }
 
 Engine::~Engine() = default;
@@ -32,13 +45,13 @@ void Engine::prepare(double sampleRate, int maxBlockSize) {
     ProcessSpec spec{fs_, maxBlock_, 2};
     for (auto& fx : owned_) if (fx) fx->prepare(spec);
     for (int s = 0; s < kMaxSlots; ++s) {
-        slotRT_[s] = SlotRT{};
+        resetSlotRT(s);
         slotRT_[s].lastFx = owned_[s].get();
         const bool b = bypass_[s].load();
         slotRT_[s].wet = b ? 0.0f : 1.0f;      // start in the stored bypass state (no initial fade)
         slotRT_[s].wasFullyBypassed = b;
     }
-    std::memset(laneDelay_, 0, sizeof(laneDelay_));
+    std::fill(laneMem_.begin(), laneMem_.end(), 0.0f);
     std::memset(laneDelayPos_, 0, sizeof(laneDelayPos_));
     inGain_.reset(fs_, 0.02); inGain_.setImmediate(dbToGain(inGainDb_.load()));
     outGain_.reset(fs_, 0.02); outGain_.setImmediate(dbToGain(outGainDb_.load()));
@@ -65,7 +78,7 @@ int Engine::addEffect(std::unique_ptr<Effect> fx, Lane lane, int index) {
     fx->prepare(ProcessSpec{fs_, maxBlock_, 2});
     owned_[slot] = std::move(fx);
     bypass_[slot].store(false);
-    if (!audioRunning_.load()) { slotRT_[slot] = SlotRT{}; slotRT_[slot].lastFx = owned_[slot].get(); }
+    if (!audioRunning_.load()) { resetSlotRT(slot); slotRT_[slot].lastFx = owned_[slot].get(); }
     int& cnt = msg_.count[(size_t)l];
     if (index < 0 || index > cnt) index = cnt;
     auto& ord = msg_.order[(size_t)l];
@@ -250,7 +263,7 @@ void Engine::processSlot(const Routing& r, int slot, float** buf, bool& mono, in
         s.wet = b ? 0.0f : 1.0f;
         s.wasFullyBypassed = b;
         s.pos = 0;
-        std::memset(s.dry, 0, sizeof(s.dry));
+        for (int c = 0; c < kMaxChannels; ++c) std::fill(s.dry[c], s.dry[c] + SlotRT::kDelay, 0.0f); // no allocation
         s.lastFx = fx;
     }
     if (fx->createsStereo() && mono) { // topology based (independent of bypass) -> stable channel count

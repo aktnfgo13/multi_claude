@@ -11,6 +11,7 @@ juce::Colour colours::forCategory(const juce::String& c) {
     if (c == "Modulation") return juce::Colour(0xffa77ad6);
     if (c == "Delay") return juce::Colour(0xff4fb3a9);
     if (c == "Reverb") return juce::Colour(0xff5d8fd1);
+    if (c == "Pitch") return juce::Colour(0xffd65f8f); // v0.10
     return juce::Colour(0xff8d93a1);
 }
 

@@ -299,3 +299,25 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | 새 Custom Drive 기본 소리(model 3) | 의도된 변화 | D-082 |
 | Custom Drive NaN 입력 가드(직접 호출 경로) | 추가 | K-067 |
 | macOS 빌드·auval·Logic 청취 | NOT TESTED | 사용자 실행 필요 |
+
+---
+# 추가: v0.10 Premium Pitch Engine (2026-12-02)
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| 기준 `80d7565`, Mac 사본 동일 커밋 + 미커밋 Mac 로그 3개(v0.9.2 빌드·159/159·auval PASS) 보존·커밋 | 확인 | `tests/results/*_20261201-115645.txt` |
+| 기존 피치 감사 / 경로 A·B·C 비교 / F0 검출 3방식 비교 | 완료 | `DSP_SPECIFICATION.md` Premium Pitch 절 |
+| `pitch_shifter` 음정(< 1 c, 두 엔진), 코드·디스토션 코드, 지연 보고(HQ 4096), L=R 일관, 반음 점프 무클릭, mix 0 = 드라이(정렬), 엔진 전환 | PASS | `pitch_shifter_*` |
+| PV 44.1/48/96 kHz 음정·스테레오, YIN B1–B5 | PASS | `pitch_v10_*` |
+| `octaver` Clean/Vintage 82/110/196 Hz 서브 음정(< 3.5 c)·레벨, 무음 | PASS | `octaver_*` |
+| `octaver` 코드 입력 시 보이스 차단 | 동작 안 함(기록) | K-071 |
+| `harmonizer` 스케일 논리, G 메이저 멜로디 8/8 | PASS | `harmonizer_*` |
+| `whammy` 20 ms 무작위 익스프레션 무클릭, 토 다운 음정, CC 11 매핑 | PASS | `whammy_*`, `pitch_v10_whammy_midi_*` |
+| `micro_pitch` 디튠 ±9 c(±1), 모노 합산 대역 편차 1.8 dB | PASS | `micro_pitch_*` |
+| 44.1/96/192 kHz × 블록 1/17/512, 최대 설정, NaN/Inf | PASS | `pitch_v10_extremes_*` + 일반 테스트 |
+| 콜백 할당 0(엔진 전환·키·익스프레션·캐릭터 변경 포함) | PASS | `pitch_v10_no_heap_allocation_in_callback` |
+| v0.9.2 비트 동일: 프리셋 01–14(2신호), 기존 이펙트 전부(블록 64/256), Custom Drive 4모델 8x | PASS 116/116 | 렌더 `cmp` |
+| C++ 전체 | PASS 170/170 | `cpp_tests.json` |
+| ASan+UBSan | PASS 0건 | `sanitizer_asan_v10.txt` |
+| CPU(스테레오 48 kHz, 전체 테스트 중): pitch_shifter LL 0.66 %, HQ ≈ 1.8 %(하니스), octaver 2.41 %, harmonizer 1.60 %, whammy 0.57 %, micro_pitch 0.72 % | 측정 | `per_effect_cost` |
+| 플러그인 빌드(Pitch 카테고리 색상 추가) | Linux 미빌드 — Mac 스크립트로 확인 필요 | — |
+| macOS·auval·Logic 청취 | NOT TESTED | K-068 |

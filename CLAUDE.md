@@ -36,6 +36,10 @@ preservation of existing models/presets) override anything below.
 * v0.9 types: `reverb_spring_premium` (dispersive stretched all-pass loops), `reverb_hall_premium` (ER + 16-line FDN),
   `reverb_shimmer` (pitch-shifted FDN) in src/dsp/reverb/PremiumSpace.* — Freeze and wet-only Ducking. Legacy `reverb` and
   `reverb_plate_premium` are untouched (Plate v2 rejected, D-072). Tests: tests/audio/test_reverb_v09.cpp.
+* v0.10 types: `pitch_shifter` (engine: Low Latency = PitchShifter v2 / Polyphonic HQ = PvShifter, reports latency), `octaver`,
+  `harmonizer`, `whammy`, `micro_pitch` in src/dsp/pitch/ (shared PvShifter + YinTracker in PitchCore.*). Do not duplicate a
+  pitch engine: reuse PitchShifter (PremiumSpace.h) / PvShifter. Engine dry/lane alignment buffers are 32768 samples (heap).
+  Tests: tests/audio/test_pitch_v10.cpp.
 * Unverified items are written as NOT TESTED / BLOCKED. Never claim listening results; never call a GRU model "NAM".
 
 ## Build & test

@@ -127,3 +127,9 @@
 | D-081 | ADOPT | 프리즈 중 Size 변경은 보류(해제 후 적용) | 정수 읽기 상태에서 길이가 움직이면 1샘플 점프 → 클릭 | 프리즈 중 분수 읽기 허용(K-059 재발) |
 | D-082 | ADOPT | Custom Drive model 3 = Codex v0.8 Custom Drive 알고리즘 충실 이식 (v0.9.2, 사용자 결정 2026-12-01) | 감사(`CUSTOM_DRIVE_AUDIT_2026-12.md`)에서 Headroom·Crunch 동작이 설계부터 다름을 확인 → 사용자가 Codex 기준 선택. 원본 `b02124c`와 135개 조합에서 비트 동일. 새 인스턴스 기본, 기존 저장·프리셋은 v2(legacy hook). "Codex 코드 복사 금지" 규칙의 유일한 예외 | 측정 기반 재구현(소리 차이 남음), v2 기본 유지 |
 | D-083 | ADOPT | Custom Drive 기본값 Drive 50 / Grain 25 (Codex), 저장값에 없으면 25 / 50 | model 3의 Codex 기본 소리 재현 + 기존 프리셋(Drive·Grain 생략) 소리 보존 | 기본값 유지(새 인스턴스 소리가 Codex와 다름) |
+| D-084 | ADOPT | Pitch Shifter = 두 경로 선택(Low Latency = TD v2 50 ms, Polyphonic HQ = PV 85 ms, 지연 보고) | 같은 신호 비교: PV 85 ms가 디스토션 코드 −37.6 vs −19.5 dB, 일반 코드 대부분 우위, 어택 2–8 ms. 43 ms는 저음 코드 분해 부족(−5…−8 dB), 170 ms는 지연 과다. 라이브는 TD | PV 단일, TD 단일, 하이브리드 |
+| D-085 | REJECT | Hybrid(TD 트랜지언트 + PV 지속음) | PV 위상 고정 + 온셋 리셋으로 어택이 이미 TD 수준 이상, TD를 PV 지연에 맞추면 저지연 이점 소멸 | 채택 |
+| D-086 | DEFER | Shimmer pitch_engine v3(PV) | 코드 시험에서 PV 우위가 혼재(+7 E maj는 TD가 4 dB 깨끗), Shimmer 입력은 잔향 꼬리 — 개선 근거 없음. v1/v2 그대로 | v3 추가 |
+| D-087 | ADOPT | F0 = 실시간 YIN(데시메이션 12 kHz, 옥타브 연속성·온셋 초기화) | B1–B5 실패 0 %, 오차 4.5 c(제로크로싱 64 %, 자기상관 34 % 실패). 지연 37 ms → 옥타버는 추적을 기다리지 않음 | 제로크로싱, 자기상관 |
+| D-088 | ADOPT | 엔진 정렬 버퍼 256/1024 → 32768(힙) | PV 지연 4096–16384샘플이 잘리면 호스트 지연 보상·바이패스 정렬이 틀림. 기존 경로 비트 동일 | 이펙트 지연 상한 유지 |
+| D-089 | ADOPT | 피치 이펙트의 TD 채널 위상 오프셋 0 | Shimmer용 0.25 오프셋이면 L = R 입력에서 좌우가 역상에 가까움(상관 −0.6). Shimmer는 그대로 | 0.25 유지 |

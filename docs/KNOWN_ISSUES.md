@@ -71,3 +71,10 @@
 | K-065 | NOTE | P3 | v0.9.1: Freeze가 켜진 슬롯을 Bypass하면 Freeze를 풀어 꼬리가 자연 감쇠(사용자 결정 2026-12-01). Bypass 해제 시 Freeze 파라미터가 켜져 있으면 그 순간의 잔향을 다시 붙잡음(새 입력 아님) | 필요 시 UI 표시 |
 | K-066 | NOTE | P3 | Custom Drive model 3(Codex 이식): Bias·Symmetry 노브는 model 3에서만 동작(UI에는 모든 모델에서 표시), 오버샘플링 8x 선택은 4x로 동작, 지연 64샘플(2x/4x, v2는 39–41), CPU 약 3–4배(모노 2x 2.8 % vs 0.75 %), ADAA 없음(앨리어싱은 긴 FIR로 억제, D100 −47.5 dB) | UI에서 모델별 노브 숨김 검토 |
 | K-067 | NOTE | P3 | v0.9.1 이전 Custom Drive v1/v2/ADAA는 직접 호출 시 NaN 입력 한 번에 상태 오염(ADAA는 크래시). 엔진·플러그인 입구 가드 때문에 제품 경로에서는 발생하지 않음. v0.9.2에서 이펙트 내부에도 가드 추가(유한 입력 비트 동일). 다른 구형 이펙트 14종도 직접 호출 시 같은 오염 — 엔진 경유는 안전 | 필요 시 이펙트별 가드 |
+| K-068 | OPEN | P2 | Pitch 청취 미검증: Pitch Shifter 두 엔진, Octaver Clean/Vintage, Harmonizer, Whammy, Micro Pitch 모두 수치 테스트만. 실제 DI는 YIN 일치(90.9 %)만 측정, 이펙트 출력 청취 없음. 상용 제품 비교 없음 | 사용자 Logic |
+| K-069 | NOTE | P2 | Low Latency 경로도 웻 지연 25–45 ms(창 50 ms + 정렬 0–20 ms, 보고 0) — 라이브에서 들리는 지연. 30 ms 창은 15–35 ms지만 코드 품질 저하(−10 dB) | 창 길이 선택 옵션 / 별도 저지연 모드 |
+| K-070 | NOTE | P2 | Polyphonic HQ 지연 85 ms(44.1 kHz 92.9 ms) — 녹음·DAW(지연 보상)용, 라이브 부적합. 엔진 전환 시 호스트 지연 변경 | 문서화 |
+| K-071 | NOTE | P2 | Octaver·Harmonizer·YIN은 단음 전용. 코드 입력 시 Octaver 보이스 차단은 시험 코드에서 동작하지 않음(gate 1.0), Harmonizer 음정은 정의되지 않음 | 다중 음정 인식(v0.11+) |
+| K-072 | NOTE | P3 | HQ `transient` 옵션: 단일 플럭 시험에서 어택 차이 없음(둘 다 2 ms) — 효과 미입증, 기본 켬 | 빠른 피킹·실제 DI로 재측정 |
+| K-073 | NOTE | P3 | 포먼트(스펙트럼 포락) 보존 미구현 — PV 구조상 가능(검토만) | v0.11 검토 |
+| K-074 | NOTE | P3 | 엔진: 슬롯에 새 이펙트가 들어오면 오디오 스레드에서 정렬 버퍼 256 KB를 0으로 채움(할당 없음, 1회) | 필요 시 사용 길이만 초기화 |

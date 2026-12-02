@@ -344,6 +344,47 @@ LR4 800 Hz → 혼(고역) / 드럼(저역). 속도 Slow/Fast/Brake: 혼 0.80/6.
 | tremolo_premium | 0.42 % (기존 0.16) | < 1 KiB | 0 |
 | rotary_premium | 0.52 % | 4 / 16 KiB | 1.4 ms (69) |
 
+## Premium Pitch (v0.10, `src/dsp/pitch/`)
+### 기존 감사
+* 독립 피치 이펙트 없음. Shimmer 내부 `PitchShifter`(v1 = v0.9.0, v2 = 상관 정렬, v0.9.1) — 지연 탭 방식, 내부 지연 25–45 ms, 웻 전용.
+* Tuner의 YIN은 UI 스레드용(호출마다 할당) → 오디오 스레드용 `YinTracker`를 새로 작성.
+* 재사용: `DelayLine`(Hermite), `FFT`(할당 없는 radix-2), 엔진 지연 보고·MIDI CC 매핑, 호스트 확장(슬롯당 24).
+
+### 공통 엔진
+* **A. Low-Latency (TD)**: 기존 `PitchShifter` v2를 그대로 재사용(중복 구현 없음). 피치 이펙트에서는 채널 위상 오프셋 0(Shimmer는 0.25 그대로) → L = R 입력이면 L = R 출력.
+* **B. Polyphonic (`PvShifter`)**: 위상 보코더, Laroche–Dolson 피크 시프트 + identity phase locking(영역 전체 동일 회전), mid 신호에서 피크·순시 주파수를 구해 두 채널에 같은 회전(스테레오 위상 보존), 스펙트럴 플럭스 온셋에서 회전 리셋(옵션), Hann/Hann, hop N/4, 프레임 85 ms(48 kHz 4096, 44.1 kHz 4096 = 92.9 ms, 96 kHz 8192). 지연 = N(보고). 메모리 288 KiB(48 kHz)/576 KiB(96 kHz).
+* **C. Hybrid**: 채택 안 함 — PV에서 위상 고정 + 온셋 리셋으로 어택 상승 2–8 ms(TD 14–28 ms)이고, TD 트랜지언트를 섞으려면 TD를 PV 지연에 맞춰야 해 지연 이점이 사라짐.
+* **`YinTracker`**: ~12 kHz로 데시메이션(4차 이전 2극 LP), 창 = 최대 주기(50 Hz → 20 ms), 4 ms마다 분석, 절대 임계 + 포물선 보간, 옥타브 점프는 다음 분석 확인, 안정 상태(4회)에서 2배 점프 시 직전 주기 딥이 남아 있으면 직전 옥타브 유지, 피킹(에너지 2.5배↑) 시 연속성 초기화. 고정 버퍼.
+
+### 경로 비교 (48 kHz, 같은 신호·지표, `pitch_cmp` 하니스 + `test_pitch_v10`)
+| 경로 | 음정 오차 | 사인 리플 | 코드 목표 외 에너지(E maj / A min, +12) | 디스토션 코드 | 어택 상승 | 사전 에코 | L=R 상관 | 지연 | CPU(스테레오) |
+|---|---|---|---|---|---|---|---|---|---|
+| TD v1 50 ms | 12–17 c(110 Hz) | 1.4–3.0 dB | −4.8 / −2.8 | −16 | 14–28 ms | −2…−12 dB | −0.68* | 25 ms | 0.45 % |
+| TD v2 50 ms | 0.00 | 0.0–0.4 dB | −24.3 / −11.7 | −19.5 | 14–28 ms | −2…−12 dB | 1.00 (오프셋 0) | 25–45 ms | 0.65 % |
+| TD v2 30 ms | 0.00 | 0.0–0.4 | −9.8 / −9.9 | −7.4 | 10–24 ms | −16…−180 | | 15–35 ms | 0.80 % |
+| PV 43 ms | 0.00 | 0.0–0.4 | −6.5 / −4.9 | −5.4 | 4–6 ms | −30…−40 | 1.00 | 43 ms | 1.7 % |
+| **PV 85 ms** | 0.00 | 0.0–0.4 | **−31.5 / −17.9** | **−37.6** | 2–8 ms | −29…−31 | 1.00 | 85 ms | 1.8 % |
+| PV 170 ms | 0.00 | 0.0–0.4 | −48 / −51 | −52 | 6–16 ms | −34 | 1.00 | 171 ms | 2.0 % |
+| PV 85 ms 위상 고정 없음 | 0.00 | 0.1–1.0 | −24.8 / −21.0 | −28.8 | 44–58 ms | −5…−13 | 1.00 | 85 ms | 2.1 % |
+*Shimmer용 채널 오프셋 0.25 상태. +7 E 메이저에서는 TD v2(−32.2)가 PV 85(−27.9)보다 깨끗 — PV 우위가 모든 코드에서 성립하지는 않음.
+결정: Pitch Shifter는 `engine` 선택(Low Latency = TD v2 50 ms / Polyphonic HQ = PV 85 ms), 나머지 이펙트는 TD v2(단음·저지연 목적). Shimmer v3(PV)는 보류(근거 부족, D-086).
+
+### F0 검출 비교 (합성 플럭 B1 61.7 Hz – B5 988 Hz, 피킹 위치 1/5 콤)
+| 방식 | 중앙 오차 | 실패(무검출·옥타브) | 첫 추정 |
+|---|---|---|---|
+| 제로크로싱(LP + 히스테리시스) | 2.3 c | 64 % | 6 ms |
+| 자기상관(4x 데시메이션) | 9.1 c | 34 % | 64 ms |
+| **YIN(실시간)** | **4.5 c (최악 10.2 c)** | **0 %**(B5는 소리가 남은 구간 기준) | 37 ms |
+사용자 DI `026.wav`: 실시간 YIN과 오프라인 고해상도 YIN 일치 90.9 %, 옥타브 불일치 0.
+
+### 이펙트
+* `pitch_shifter`: semitones ±24 + cents ±100(로그 영역 글라이드 0–500 ms), engine, transient(HQ), mix, level. HQ는 드라이를 지연만큼 늦춰 정렬하고 지연을 보고, LL은 드라이 지연 0(페달처럼 웻만 25–45 ms 늦음). 엔진 전환 시 20 ms 페이드인.
+* `octaver`: −2/−1/+1 옥타브, dry, tracking(YIN 임계 0.06–0.28), tone(LP), character(Clean = TD v2 40 ms 창 ×3 / Vintage = 피치 추종 4차 LP(1.3·f0) 뒤 슈미트 트리거 플립플롭 ÷2·÷4 + 정류 옥타브 업). 피킹 온셋에서 즉시 소리, YIN 무음정 60 ms 지속 시 보이스 페이드.
+* `harmonizer`: key, scale(Major/Natural Minor/Harmonic Minor/Major Pent/Minor Pent/Chromatic), 2 보이스(스케일 단계 −7…+7, 0 = off), 레벨, 팬(등전력), mix(D-076 법칙), glide, tracking. 입력 음 → 가장 가까운 스케일 음 → 단계 이동 → 반음 차(옥타브 오검출은 같은 음이름이라 화음 간격에 영향 없음). **단음 전용**: 다성 입력은 음정 검출이 정의되지 않음.
+* `whammy`: expression 0–100(CC 매핑 가능), range(+1/+2/−1/−2 옥타브, +5th, +4th, −4th, −5th), glide ≥ 1 ms, mix, level. TD v2 40 ms.
+* `micro_pitch`: L −c / R +c(0–50 cents) + 변조(±0–20 c, 0.05–3 Hz), 짧은 프리딜레이(L d, R 0.7 d, 0–30 ms), width(M/S), mix, level. TD v2 25 ms ×2.
+* 엔진: 슬롯 드라이 정렬 버퍼 256 → 32768샘플, 병렬 레인 정렬 1024 → 32768(힙, 생성자에서 1회 할당) — PV 지연이 잘리지 않도록. 기존 지연 < 256 경로는 비트 동일.
+
 ## Custom Drive model 3 — Codex v0.8 이식 (v0.9.2, `src/dsp/drive/CodexDriveModel.h`)
 원본: `aktnfgo13/multi_effects` `feature/custom-drive-v08` `b02124c` (`CustomDrive.h`, `GrainFeedback.h`, `Oversampler.h`). 연산 순서·자료형 그대로, 예외 → 클램프만 변경.
 흐름(채널별): 입력 가드 → 입력 HP(70+80·d Hz) → 프리엠퍼시스(1.4 kHz 분할) → 220 Hz Tight 셸프 → Mid(pre) → [OS 64·f+1탭 Blackman]

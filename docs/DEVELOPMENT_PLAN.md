@@ -76,6 +76,10 @@ v0.10 방향: ① Mac/Logic 확인(K-053, K-062) ② Spring·Shimmer 청취 튜�
 신규 이펙트 없음. K-059(Freeze 드리프트) 원인 = 프리즈 중 분수 보간·변조의 고역 손실 → 정수 읽기로 해결. Shimmer 시프터 크로스페이드 상쇄 → `pitch_engine` v2(상관 정렬).
 Bypass 시 Freeze 해제. v0.9.0과 비트 동일(프리즈 꺼짐·기존 저장값). v0.10 = Premium Pitch (다성·트랜지언트·포먼트, 하드웨어 비용 기준 포함).
 
+## v0.10 Premium Pitch Engine (2026-12-02)
+새 타입 5종(`pitch_shifter`, `octaver`, `harmonizer`, `whammy`, `micro_pitch`), 공통 엔진(TD v2 재사용 / PV 85 ms / 실시간 YIN). 경로 비교 후 Pitch Shifter만 두 엔진 선택, Hybrid·Shimmer v3는 근거 부족으로 제외. 기존 v0.9.2와 비트 동일.
+v0.11 방향: ① Logic 청취 ② 라이브용 저지연 모드(K-069) ③ 다중 음정 인식으로 코드 하모나이즈(K-071) ④ 포먼트 보존(K-073) ⑤ 출시 준비 ⑥ ARM NEON(PV FFT).
+
 ## 다음 마일스톤
 1. M1 (Mac, 사용자): `scripts/macos_build_install_verify.sh` → auval → Logic 체크리스트(BUILD_GUIDE §2) → 결과 로그 전달.
 2. M1b (청취, 사용자): `audio/compare_drive_v2/abx` 블라인드 청취, 프리셋 02/03/05 확인, Custom Drive v2 노브 감각 피드백.

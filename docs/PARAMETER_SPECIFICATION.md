@@ -92,6 +92,10 @@ v2에서 값을 그대로 두면 02/03 프리셋의 출력이 14–19 dB 낮아�
   레거시 값 훅이 필요 없습니다(저장 데이터에 없으면 기본값 = 기존 동작).
 * 새 타입: `delay_tape_premium`, `delay_bbd_premium`, `comp_fet`. 기존 프리셋은 이 타입을 포함하지 않으므로 자동 활성화되지 않습니다.
 
+### v0.10: Premium Pitch (새 타입 5종, 기존 타입 파라미터 변경 없음)
+`pitch_shifter`(7), `octaver`(8), `harmonizer`(12), `whammy`(5), `micro_pitch`(7) — 모두 슬롯당 16개 이하라 기존 호스트 레이아웃(v0.2 275개 + v0.8 확장) 안에서 전부 자동화 가능, 새 호스트 ID 없음.
+Whammy `expression`은 엔진 MIDI CC 매핑(`MidiMapping`)으로 익스프레션 페달 연결 가능(테스트: CC 11 → expression). 단위 없는 cents 파라미터는 이름에 "(cents)" 표기.
+
 ### v0.9.2: Custom Drive model 3
 `custom_drive.model` Choice에 3 = "Codex v0.8" 추가(새 인스턴스 기본). 추가 파라미터 `bias`(index 12), `symmetry`(index 13), 0–100 %, 기본 50, model 3에서만 동작.
 기본값 변경: drive 25 → 50, grain 50 → 25. 저장값에 없으면 model → 1(v2), drive → 25, grain → 50(`legacyValueForMissingParam`).
@@ -110,7 +114,7 @@ model 3의 노브 의미는 Codex 그대로입니다(Headroom = 레일 ±3.9 dB 
   밴드 타입 5개는 16–20 → Logic 자동화 대상 아님).
 * 호스트 자동화는 슬롯당 앞 16개 파라미터만 노출(`kParamsPerSlot` = 16). `delay`의 `time_r_ms`(인덱스 16)는 자동화 불가(K-048).
 
-## 3. 이펙트별 파라미터 (자동 생성, v0.9.2)
+## 3. 이펙트별 파라미터 (자동 생성, v0.10)
 
 ### `utility` — Gain / Volume
 
@@ -693,6 +697,70 @@ model 3의 노브 의미는 Codex 그대로입니다(Headroom = 레일 ±3.9 dB 
 | `level_db` | Output Level | -24…12 | 0 | dB | linear |
 | `model` | Model | v1 (1 chip, v0.6) / v2 | 1 |  | linear |
 | `chips` | Chips (v2) | 1 chip / 2 chips / 4 chips | 1 |  | linear |
+
+### `pitch_shifter` — Premium Pitch Shifter
+
+| id | 이름 | 범위 | 기본값 | 단위 | 스케일 |
+|---|---|---|---|---|---|
+| `semitones` | Pitch | -24…24 | 7 | st | linear |
+| `cents` | Fine (cents) | -100…100 | 0 |  | linear |
+| `engine` | Engine | Low Latency / Polyphonic HQ | 0 |  | linear |
+| `transient` | Transient Preserve | 0…1 | 1 |  | linear |
+| `mix` | Mix | 0…100 | 50 | % | linear |
+| `level_db` | Output Level | -24…12 | 0 | dB | linear |
+| `glide_ms` | Glide | 0…500 | 20 | ms | linear |
+
+### `octaver` — Premium Octaver
+
+| id | 이름 | 범위 | 기본값 | 단위 | 스케일 |
+|---|---|---|---|---|---|
+| `sub2` | Sub Octave 2 | 0…100 | 0 | % | linear |
+| `sub1` | Sub Octave 1 | 0…100 | 70 | % | linear |
+| `up1` | Octave Up | 0…100 | 0 | % | linear |
+| `dry` | Dry | 0…100 | 80 | % | linear |
+| `tracking` | Tracking | 0…100 | 50 | % | linear |
+| `tone_hz` | Tone | 200…8000 | 2500 | Hz | log |
+| `character` | Character | Clean / Vintage | 0 |  | linear |
+| `level_db` | Output Level | -24…12 | 0 | dB | linear |
+
+### `harmonizer` — Premium Harmonizer
+
+| id | 이름 | 범위 | 기본값 | 단위 | 스케일 |
+|---|---|---|---|---|---|
+| `key` | Key | C / C# / D / D# / E / F / F# / G / G# / A / A# / B | 0 |  | linear |
+| `scale` | Scale | Major / Natural Minor / Harmonic Minor / Major Pentatonic / Minor Pentatonic / Chromatic | 0 |  | linear |
+| `interval1` | Voice 1 (scale steps) | -7 / -6 / -5 / -4 / -3 / -2 / -1 / Off / +1 / +2 / +3 / +4 / +5 / +6 / +7 | 9 |  | linear |
+| `interval2` | Voice 2 (scale steps) | -7 / -6 / -5 / -4 / -3 / -2 / -1 / Off / +1 / +2 / +3 / +4 / +5 / +6 / +7 | 7 |  | linear |
+| `level1` | Voice 1 Level | 0…100 | 80 | % | linear |
+| `level2` | Voice 2 Level | 0…100 | 80 | % | linear |
+| `pan1` | Voice 1 Pan | -100…100 | -40 | % | linear |
+| `pan2` | Voice 2 Pan | -100…100 | 40 | % | linear |
+| `mix` | Mix | 0…100 | 50 | % | linear |
+| `glide_ms` | Glide | 0…200 | 25 | ms | linear |
+| `tracking` | Tracking | 0…100 | 50 | % | linear |
+| `level_db` | Output Level | -24…12 | 0 | dB | linear |
+
+### `whammy` — Premium Whammy
+
+| id | 이름 | 범위 | 기본값 | 단위 | 스케일 |
+|---|---|---|---|---|---|
+| `expression` | Expression | 0…100 | 0 | % | linear |
+| `range` | Range | +1 Oct / +2 Oct / -1 Oct / -2 Oct / +5th / +4th / -4th / -5th | 0 |  | linear |
+| `glide_ms` | Glide | 0…500 | 30 | ms | linear |
+| `mix` | Mix | 0…100 | 100 | % | linear |
+| `level_db` | Output Level | -24…12 | 0 | dB | linear |
+
+### `micro_pitch` — Premium Micro Pitch
+
+| id | 이름 | 범위 | 기본값 | 단위 | 스케일 |
+|---|---|---|---|---|---|
+| `detune_cents` | Detune (cents) | 0…50 | 9 |  | linear |
+| `delay_ms` | Delay | 0…30 | 10 | ms | linear |
+| `mod_depth` | Mod Depth (cents) | 0…20 | 3 |  | linear |
+| `mod_rate_hz` | Mod Rate | 0.0500000007…3 | 0.400000006 | Hz | log |
+| `width` | Width | 0…100 | 100 | % | linear |
+| `mix` | Mix | 0…100 | 50 | % | linear |
+| `level_db` | Output Level | -24…12 | 0 | dB | linear |
 
 ## 4. 호스트 파라미터 레이아웃 (v0.8, K-048)
 JUCE AU/VST3 래퍼는 `SlotParameter`(ID 없는 `AudioProcessorParameter`)의 호스트 ID를 **파라미터 인덱스**로 만듭니다

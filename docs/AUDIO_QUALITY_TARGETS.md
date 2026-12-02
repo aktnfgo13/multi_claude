@@ -62,12 +62,15 @@
 | Premium Spring (v0.9) | 2–3 (청취 전) | 분산 처프 측정(300 Hz→3 kHz +5.3 ms), RT60 ±8 %, Drive. 실제 탱크 비교 없음(K-060) |
 | Premium Hall (v0.9) | 2–3 (청취 전) | 대역 RT60 ±15 %, ER/꼬리 분리, L/R 상관 −0.06, Size 무클릭 |
 | Premium Shimmer (v0.9) | 2–3 (청취 전) | 시프트 ±0.02 cents, Feedback/Pre 구조 측정상 구별, 장시간 유한 |
+| Pitch Shifter LL / HQ (v0.10) | 2–3 (청취 전) | 음정 정확, HQ 디스토션 코드 −37.6 dB, LL 지연 25–45 ms |
+| Octaver / Harmonizer / Whammy / Micro Pitch (v0.10) | 2 (청취 전) | 단음 추적 정확(옥타브 오류 0), 클릭 없음, 모노 호환 |
 | Freeze / Ducking (v0.9) | 2 | 전환 무클릭, 웻 전용 덕킹 정확(−12.0 dB). Freeze 드리프트 −3 dB/분(K-059) |
 | NAM | 2 (로더) | 공식 core, 모델 품질은 캡처에 의존. SR 불일치 시 바이패스 |
 | 실시간/플랫폼 | — | Linux x86_64·arm64 VM 테스트, macOS 네이티브 빌드·auval PASS(v0.4), Logic GUI는 사용자 확인 |
 
 ## 4. 다음 Level 상승 조건
 - Level 3 → 4 (AB763, Custom Drive): 실제 앰프/페달 DI·리앰프 측정 데이터, 측정 지연·레벨 보정 후 ESR/MRSTFT·THD 곡선 비교, ABX.
+- v0.10 피치 목표치: 음정 오차 < 1 cent(사인, 두 엔진·44.1/48/96 kHz), YIN B1–E5 실패 < 2 %·중앙 오차 < 15 c, HQ 코드 목표 외 에너지 < −15 dB, 반음 점프·Whammy 무작위 이동 시 > 6–8 kHz 클릭 성분 < −40 dBFS, Micro Pitch 모노 합산 대역 편차 < 6 dB, L = R 입력 → L = R 출력.
 - v0.9 리버브 목표치: RT60 오차 < 15 %(1 kHz), 전환·Size 변경 시 > 3 kHz 클릭 성분 < −70 dBFS, Freeze 60 s 드리프트 < 3 dB, 덕킹 드라이 오차 < 1e−5.
 - Reverb Level 3: IR 기반 비교(상용 플레이트 IR은 라이선스 확인 필요), 청취.
 - 모든 Level 5 주장: 동일 입력·레벨 매칭 ABX와 정량 지표를 함께 공개.

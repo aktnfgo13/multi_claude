@@ -1,0 +1,9 @@
+# v0.10 ASan+UBSan (build-asan), Premium Pitch areas + generic, Linux x86_64 container, 2026-12-02
+pitch_v10: 5 passed, 0 failed, 116 checks
+pitch_shifter: 2 passed, 0 failed, 15 checks
+octaver: 1 passed, 0 failed, 7 checks
+harmonizer: 1 passed, 0 failed, 14 checks
+whammy: 2 passed, 0 failed, 12 checks
+micro_pitch: 1 passed, 0 failed, 2 checks
+all_effects: 1 passed, 0 failed, 752 checks
+block_size: 1 passed, 0 failed, 47 checks

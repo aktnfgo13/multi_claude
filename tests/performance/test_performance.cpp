@@ -279,3 +279,24 @@ TEST(performance, no_heap_allocation_or_free_v09_reverbs) {
     CHECK_MSG(gAllocs.load() == 0 && gFrees.load() == 0, gAllocs.load() << " allocations, " << gFrees.load() << " frees");
     CHECK(allFinite(l) && allFinite(r));
 }
+
+TEST(performance, pitch_v10_no_heap_allocation_in_callback) {
+    Engine e; e.prepare(48000, 512);
+    for (const char* t : {"pitch_shifter", "octaver", "harmonizer", "whammy", "micro_pitch"}) e.addEffect(createEffect(t));
+    auto hq = createEffect("pitch_shifter"); hq->setParam("engine", 1.f); e.addEffect(std::move(hq));
+    e.prepare(48000, 512);
+    std::vector<float> x = makeNoise(512, 0.3), l(512), r(512);
+    const float* in[1] = {x.data()}; float* out[2] = {l.data(), r.data()};
+    e.process(in, 1, out, 2, 512);
+    const auto slots = e.allSlotsInOrder();
+    gAllocs = 0; gFrees = 0; gCountAllocs = true;
+    for (int i = 0; i < 200; ++i) {
+        if (i == 20) e.effect(slots[0])->setParam("engine", 1.f);   // engine switch
+        if (i == 40) e.effect(slots[2])->setParam("key", 9.f);
+        if (i == 60) e.effect(slots[3])->setParam("expression", 100.f);
+        if (i == 80) e.effect(slots[1])->setParam("character", 1.f);
+        e.process(in, 1, out, 2, 512);
+    }
+    gCountAllocs = false;
+    CHECK_MSG(gAllocs.load() == 0 && gFrees.load() == 0, gAllocs.load() << " allocations");
+}
