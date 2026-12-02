@@ -341,7 +341,8 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | Cabinet 누락 IR·실시간 교체·프리셋 | PASS(기존 테스트) | `integration.cabinet_ir_reference_survives_moves_and_missing_files`, 동시성 테스트, `ab763_preset_roundtrip_with_cabinet` |
 | 게인 스테이징(체인) | 측정, K-034 | 입력 피크 −6/−12/−18 dBFS → Custom Drive m3 → M2 → Cabinet: vol 4 출력 피크 −0.1/−3.2/−7.8, vol 6–10 +0.9…+8.0 dBFS. DC ≤ −77 dBFS |
 | CPU(x86, 모노 48 kHz, 128블록 평균) | 측정 | M2 1x/2x/4x 2.1/4.7/9.6 %, M1 2x 1.3 %, Model 3 1x/2x/4x 2.1/8.7/12.5 %, v2 2x 1.6 %, 캐비닛 심 0.13 %, IR 0.2/0.5/2 s 2.1/4.2/16.6 %(수정 전 3.3/7.6/32.4 %) |
-| v0.10 비트 동일 | PASS 126/126 + Cabinet IR 렌더 | `/tmp/reg/run11.sh`(v0.10 = 7aba33f) — 프리셋·전 이펙트·블록 64/256·Custom Drive 0–3 |
+| v0.10 비트 동일 | PASS 126/126 + Cabinet IR 렌더(x86, arm64 VM 모두) | `/tmp/reg/run11.sh`(v0.10 = 7aba33f) — 프리셋·전 이펙트·블록 64/256·Custom Drive 0–3 |
+| Linux arm64 VM(사용자 Mac, macOS 네이티브 아님) | PASS: cabinet·custom_drive·ab763·preset·block·bypass·parallel 60개, Cabinet IR 출력 v0.10과 비트 동일 | `tests/results/arm64_linux_vm_tests_v11.txt` |
 | 실제 DI 분석 | NOT TESTED | 지정 경로 `~/Documents/ChatGPT/기타` 없음(연결된 `ChatGPT` 폴더에는 `멀티` 링크만) |
 | 상용 기준(UAFX Dream '65, Fractal, Jan Ray) | NOT VERIFIED | 기준 데이터 없음 |
 | macOS arm64 네이티브 v0.10(7aba33f, 사용자 실행 12-02 15:10·15:14) | PASS: 빌드·C++ 170/170·auval | `tests/results/macos_*_20261202-151054/151440.txt` |

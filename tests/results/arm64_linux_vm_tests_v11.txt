@@ -1,0 +1,11 @@
+# v0.11 focused tests - Linux arm64 VM on the user's Mac (g++, -O2; NOT macOS native), source 16b7434, 2026-12-02
+# mfx_tests built from the Mac checkout (all core + test sources), filters:
+cabinet       4 passed, 0 failed, 41 checks
+custom_drive 21 passed, 0 failed, 917 checks
+ab763        12 passed, 0 failed, 62 checks
+preset        7 passed, 0 failed, 191 checks
+block         7 passed, 0 failed, 1022 checks
+bypass        8 passed, 0 failed, 21 checks
+parallel      1 passed, 0 failed, 3 checks
+# Cabinet IR output (0.05/0.5/2.5 s IRs, normalize off/on, stereo, 48 kHz, 128 blocks):
+# v0.10 objects (7aba33f) vs v0.11 objects -> cmp: ARM-BIT-IDENTICAL (explicit complex multiply == __mulsc3 path on arm64 too)
