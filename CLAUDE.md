@@ -40,6 +40,10 @@ preservation of existing models/presets) override anything below.
   `harmonizer`, `whammy`, `micro_pitch` in src/dsp/pitch/ (shared PvShifter + YinTracker in PitchCore.*). Do not duplicate a
   pitch engine: reuse PitchShifter (PremiumSpace.h) / PvShifter. Engine dry/lane alignment buffers are 32768 samples (heap).
   Tests: tests/audio/test_pitch_v10.cpp.
+* v0.12: Cabinet `ir_channels` (stereo IR = L/R kernels; saves without it = first channel), contiguous SoA convolution
+  (bit-identical — keep the per-bin operation order), per-slot peaks `Engine::readSlotPeaks` + `PeakHoldMeter` (display only,
+  never auto gain). CPU benchmark: `build/mfx_bench` (mean / p99 / max per block vs deadline). UI plan: docs/UI_ARCHITECTURE.md.
+  Do not replace std::complex products in FFT.cpp: measured 2x slower for the phase vocoder (v0.12).
 * Unverified items are written as NOT TESTED / BLOCKED. Never claim listening results; never call a GRU model "NAM".
 
 ## Build & test

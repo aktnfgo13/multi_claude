@@ -504,8 +504,21 @@ Custom(3단 중립). 모델별 출력 트림은 합성 DI·기본 노브에서 �
   두 모드 모두 Normalize·IR Processing 변경은 메시지 스레드 `collectGarbage()`에서 커널을 다시 만들어 즉시 반영(오디오 스레드 할당 없음).
   측정(합성 IR, 48 kHz 엔진): 48 kHz IR 오차 0.00 dB/0°, 44.1 kHz IR +0.74 → 0.00 dB, 96 kHz IR −6.02 → 0.00 dB(40 Hz–16 kHz ≤ 0.14 dB, 75 Hz–8 kHz 위상 0°), 지연 0.
 * v0.11 컨볼루션 내부 루프: `std::complex` 곱(→ `__mulsc3` 호출) 대신 명시적 실수 연산 — 출력 비트 동일, 약 2배 빠름.
+* v0.12 스테레오 IR(`ir_channels` = Stereo L/R, 새 인스턴스 기본): 2채널 파일이면 L/R 독립 커널(`ConvolutionKernel::right`),
+  모노 입력은 이 슬롯에서 스테레오가 됨(`createsStereo` = 스테레오 커널 활성 + Source = User IR). 리샘플·Rate-consistent·
+  2 s 페이드는 채널별 동일, Normalize는 두 채널 평균 에너지로 한 게인. 모노 IR / First channel은 기존과 비트 동일.
+* v0.12 컨볼루션 메모리 배치: 파티션 스펙트럼·입력 스펙트럼 링을 연속 실수/허수 배열(SoA)로, 링 길이 = 커널 파티션 수.
+  빈별 연산 순서 동일 → 출력 비트 동일(x86 확인), 컴파일러 벡터화 가능. 곱은 별도 문장(clang FMA 결합 방지).
+  비균일 분할은 합산 순서가 달라 비트 동일 불가 → 보류(K-078).
 * Built-in Sim: 필터 기반 3종(4x12 Closed / 2x12 Open / 1x12 Combo) — 실제 캐비닛 측정값 아님.
 * Low/High Cut(최소/최대 위치 = 실제 바이패스), IR Level, IR Mix.
+
+## Gain staging 표시 (v0.12, 소리 불변)
+
+* `Engine::readSlotPeaks`: 블록(슬롯)마다 출력 피크(원자, 읽고 리셋). 체인은 부동소수점이라 내부 0 dBFS 초과는 잘리지 않음.
+* `MeterValues::outClip`: 플러그인 출력이 0 dBFS 이상 — 고정소수점 호스트·변환기에서 클립.
+* `PeakHoldMeter`(src/core/MeterBallistics.h, 메시지 스레드): 홀드 1.5 s 후 20 dB/s 하강, 최대값, OVER 래치.
+* 자동 게인 보상·자동 리미터·숨은 정규화 없음. UI 설계: `docs/UI_ARCHITECTURE.md`.
 
 ## Dynamics
 

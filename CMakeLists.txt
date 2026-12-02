@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(MultiEffects VERSION 0.11.0 LANGUAGES C CXX)
+project(MultiEffects VERSION 0.12.0 LANGUAGES C CXX)
 
 # ----------------------------------------------------------------------------- options
 option(MFX_BUILD_TESTS   "Build C++ tests"                                   ON)
@@ -140,6 +140,8 @@ if(MFX_BUILD_APPS)
   target_link_libraries(mfx_modeling_study PRIVATE mfx_core)
   add_executable(mfx_compare_drive apps/mfx_compare_drive.cpp)
   target_link_libraries(mfx_compare_drive PRIVATE mfx_core)
+  add_executable(mfx_bench apps/mfx_bench.cpp)
+  target_link_libraries(mfx_bench PRIVATE mfx_core)
   if(MFX_REFERENCE_DIR AND EXISTS "${MFX_REFERENCE_DIR}/cpp/include/effects/CustomDrive.h")
     target_include_directories(mfx_compare_drive PRIVATE "${MFX_REFERENCE_DIR}/cpp/include")
     target_compile_definitions(mfx_compare_drive PRIVATE MFX_HAS_REFERENCE=1)

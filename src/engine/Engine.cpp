@@ -207,6 +207,10 @@ void Engine::setMidiMappings(const std::vector<MidiMapping>& maps) {
     else midi_.setImmediate(std::move(t));
 }
 
+void Engine::readSlotPeaks(float* peaks) {
+    for (int s = 0; s < kMaxSlots; ++s) peaks[s] = mSlotPeak_[s].exchange(0.0f);
+}
+
 MeterValues Engine::readMeters() {
     MeterValues m;
     m.inPeak = mInPeak_.exchange(0.0f);
@@ -344,7 +348,15 @@ void Engine::processSlot(const Routing& r, int slot, float** buf, bool& mono, in
 }
 
 void Engine::processLane(const Routing& r, int lane, float** buf, bool& mono, int n) {
-    for (int i = 0; i < r.count[(size_t)lane]; ++i) processSlot(r, r.order[(size_t)lane][(size_t)i], buf, mono, n);
+    for (int i = 0; i < r.count[(size_t)lane]; ++i) {
+        const int slot = r.order[(size_t)lane][(size_t)i];
+        processSlot(r, slot, buf, mono, n);
+        // v0.12 gain staging: peak after each block (read only; float path - values > 1 are not clipped here)
+        float pk = 0.0f;
+        for (int c = 0; c < (mono ? 1 : 2); ++c)
+            for (int k = 0; k < n; ++k) pk = std::max(pk, std::fabs(buf[c][k]));
+        if (pk > mSlotPeak_[slot].load(std::memory_order_relaxed)) mSlotPeak_[slot].store(pk, std::memory_order_relaxed);
+    }
 }
 
 int Engine::routingLatency(const Routing& r) {

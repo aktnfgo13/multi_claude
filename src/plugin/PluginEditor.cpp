@@ -70,6 +70,14 @@ Editor::Editor(Processor& p) : AudioProcessorEditor(p), proc_(p), chain_(p), pan
     srcLevel_.setColour(juce::Label::textColourId, colours::textDim);
     srcLevel_.setTooltip("Host/device input peak before Input Gain. Meter tick = nominal -20 dBFS RMS; LED amber = -3 dBFS, red = 0 dBFS.");
     addAndMakeVisible(srcLevel_);
+    outLevel_.setFont(juce::FontOptions(11.0f));
+    outLevel_.setColour(juce::Label::textColourId, colours::textDim);
+    outLevel_.setTooltip("Output peak (held 1.5 s) and the highest peak since reset. OVER = a sample reached 0 dBFS at the "
+                         "plug-in output: it clips if the host or converter is fixed point. The chain itself is floating point "
+                         "(block strips show where the level passes 0 dBFS). Click to reset. Nothing here changes the sound.");
+    outLevel_.setInterceptsMouseClicks(true, false);
+    outLevel_.addMouseListener(this, false);
+    addAndMakeVisible(outLevel_);
     inMeter_.setNominalMarkerDb(InputLevels::kNominalRmsDb);
     for (auto* b : {&effectsTab_, &visualizeTab_}) {
         b->setClickingTogglesState(true);
@@ -149,9 +157,10 @@ void Editor::resized() {
     inMeter_.setBounds(meters.removeFromTop(meters.getHeight() / 2).reduced(0, 3));
     outMeter_.setBounds(meters.reduced(0, 3));
     auto info = row2;
-    cpu_.setBounds(info.removeFromTop(info.getHeight() / 3).withTrimmedLeft(8));
-    latency_.setBounds(info.removeFromTop(info.getHeight() / 2).withTrimmedLeft(8));
-    srcLevel_.setBounds(info.withTrimmedLeft(8));
+    cpu_.setBounds(info.removeFromTop(info.getHeight() / 4).withTrimmedLeft(8));
+    latency_.setBounds(info.removeFromTop(info.getHeight() / 3).withTrimmedLeft(8));
+    srcLevel_.setBounds(info.removeFromTop(info.getHeight() / 2).withTrimmedLeft(8));
+    outLevel_.setBounds(info.withTrimmedLeft(8));
     r.removeFromTop(6);
     const int chainH = juce::jlimit(220, 340, r.getHeight() / 2);
     chain_.setBounds(r.removeFromTop(chainH));
@@ -168,6 +177,19 @@ void Editor::timerCallback() {
     srcLevel_.setText("Source peak " + (srcPeakHold_ > 1e-6f ? juce::String(20.0f * std::log10(srcPeakHold_), 1) + " dBFS" : juce::String("-inf"))
                       + (m.inNonFinite ? "  | invalid samples muted" : ""), juce::dontSendNotification);
     outMeter_.set(m.outPeak, m.outRms, m.outClip);
+    // v0.12 gain staging read-out (display only)
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const double dt = lastMeterTime_ > 0.0 ? juce::jlimit(0.0, 1.0, now - lastMeterTime_) : 0.0;
+    lastMeterTime_ = now;
+    outHold_.update(m.outPeak, dt);
+    inHold_.update(m.inPeak, dt);
+    auto dbText = [](float lin) { return lin > 1e-6f ? juce::String(20.0f * std::log10(lin), 1) : juce::String("-inf"); };
+    outLevel_.setText("Out peak " + dbText(outHold_.heldLinear()) + " dBFS  max " + dbText(outHold_.maxLinear())
+                      + "  RMS " + dbText(m.outRms) + (outHold_.over() ? "  | OVER 0 dBFS" : ""), juce::dontSendNotification);
+    outLevel_.setColour(juce::Label::textColourId, outHold_.over() ? colours::clip : colours::textDim);
+    float slotPeaks[Engine::kMaxSlots];
+    proc_.engine().readSlotPeaks(slotPeaks);
+    chain_.setSlotLevels(slotPeaks, dt);
     cpuShown_ = 0.85f * cpuShown_ + 0.15f * m.cpuLoad;
     cpu_.setText("CPU " + juce::String(100.0f * cpuShown_, 1) + " %  (peak " + juce::String(100.0f * m.cpuPeak, 0) + " %)", juce::dontSendNotification);
     const int lat = proc_.engine().latencySamples();

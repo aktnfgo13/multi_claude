@@ -87,6 +87,11 @@ v0.11 방향: ① Logic 청취 ② 라이브용 저지연 모드(K-069) ③ 다�
 AB763 M2 광대역 비주기 성분(K-075)은 원인 미규명, M3 실험 기각(D-091). Model 3 결함 없음. 실제 DI 분석은 폴더를 찾지 못해 NOT TESTED.
 v0.12 방향: ① 실제 DI(경로 확인) 렌더·청취 ② K-075 원인 규명 ③ M2 출력 레벨 정규화 결정(K-034) ④ 비균일 분할 컨볼루션(K-078) ⑤ Logic 청취.
 
+## v0.12 Performance Optimization & Product Stabilization (2026-12-02)
+측정 도구(`mfx_bench`) → 확인된 병목만: Cabinet 컨볼루션 SoA·링 축소(비트 동일, 명령어 −24…−37 %), 스테레오 IR(`ir_channels`), 블록별 피크·Peak Hold·OVER 표시(소리 불변).
+기각/보류: FFT 복소 곱 명시화(느려짐), 비균일 분할(비트 동일 불가), AB763·Model 3 근사(음색 변경). K-075 원인 확인(플레이트 지연 결합) → 새 모델 과제.
+UI 설계 `docs/UI_ARCHITECTURE.md`. v0.13: 그래픽 리디자인 + EQ 곡선·Gain Reduction 인터페이스, K-079(Pitch HQ 버스트) 분산 옵션, K-075 새 모델 설계.
+
 ## 다음 마일스톤
 1. M1 (Mac, 사용자): `scripts/macos_build_install_verify.sh` → auval → Logic 체크리스트(BUILD_GUIDE §2) → 결과 로그 전달.
 2. M1b (청취, 사용자): `audio/compare_drive_v2/abx` 블라인드 청취, 프리셋 02/03/05 확인, Custom Drive v2 노브 감각 피드백.

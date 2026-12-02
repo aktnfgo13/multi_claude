@@ -347,3 +347,25 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | 상용 기준(UAFX Dream '65, Fractal, Jan Ray) | NOT VERIFIED | 기준 데이터 없음 |
 | macOS arm64 네이티브 v0.10(7aba33f, 사용자 실행 12-02 15:10·15:14) | PASS: 빌드·C++ 170/170·auval | `tests/results/macos_*_20261202-151054/151440.txt` |
 | macOS v0.11 빌드·auval·Logic 청취 | NOT TESTED | 사용자 실행 필요 |
+
+---
+# 추가: v0.12 Performance Optimization & Product Stabilization (2026-12-02)
+측정: Linux x86_64 클라우드 VM(2코어 공유, Release). 시간 측정은 잡음이 커서(바뀌지 않은 코드도 ±30 %) 확정 비교는 callgrind 명령어 수로 함. 청취 아님.
+
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| macOS arm64 네이티브 v0.11(c3c2ba3, 사용자 12-02 16:41) | PASS: 빌드·C++ 171/171·auval | `tests/results/macos_*_20261202-164107.txt` |
+| CPU 기준 측정 도구 | 추가 | `apps/mfx_bench`(44.1/48/96 kHz × 64/128/256/512, 평균·p99·최대·여유), `tests/results/bench_v012_baseline_x86.csv` / `bench_v012_x86.csv` |
+| Cabinet 컨볼루션 최적화(SoA·링 축소) | PASS, 비트 동일 | callgrind: 200 ms IR 97.3 → 74.0 M(−24 %), 2 s IR 648.9 → 410.1 M(−37 %). 시간: 2 s IR 48 kHz/128 9.6 → 4.2 %, 96 kHz/64 34.5 → 17.8 %, 500 ms 2.7 → 1.3 % |
+| 비균일 분할 컨볼루션 | 보류 | 합산 순서 변경 → 비트 동일 불가, 일반 캐비닛 IR(≤ 200 ms)은 이미 ≤ 1 %(48 kHz) |
+| FFT `std::complex` 곱 명시화 | 기각 | 위상 보코더 약 2배 느려짐(A/B 측정) → 되돌림 |
+| AB763 M2 CPU | 검토, 변경 없음 | callgrind: 출력관 `tetrodeCurrent`(powf·log1pf·expf·atanf) 53 %, 오버샘플러 21 %. 비트 동일한 단축 없음, 근사는 음색 변경 → 기각 |
+| Custom Drive model 3 CPU | 검토, 변경 없음 | 처리 전부가 Codex 알고리즘 본체(인라인). parity 유지 위해 보류 |
+| K-075 원인 | 확인(미수정) | 플레이트 전압 한 샘플 지연 결합 + 시컨트. 주기 잔차 −29.7 dB → 결합 제거 시 −88.7 dB. 수정 시제품은 IMD 34.7 → 64.9 % 등 음색 변화 → 새 모델 과제 |
+| Stereo Cabinet IR | PASS | `integration.cabinet_stereo_ir_lr_kernels_engine_and_preset`: L/R 탭 오차 < 1e−5, First channel = 모노 경로 비트 동일, 프리셋 왕복, L/R 비 유지 Normalize |
+| Gain staging 표시 | PASS(코어) / 화면 NOT TESTED | 블록별 피크·Peak Hold·OVER 래치 테스트(신호 불변 오차 < 1e−5). 플러그인 빌드(Linux VST3·Standalone)·호스트 레이아웃 테스트 PASS, 화면 확인은 사용자 |
+| 실시간 안정성 | PASS / K-079 | 할당 0(no_heap 8개), 동시성, 블록·바이패스·프리셋 ASan 0건. Pitch HQ 96 kHz·64/128 블록 p99 데드라인 초과(K-079) |
+| v0.11 비트 동일 | PASS 166/166 | 프리셋 14×2, 전 이펙트×블록 64/256, Custom Drive 0–3, AB763 M1/M2 1/2/4x, Pitch HQ, 모노 IR 44.1/48 kHz·2.5 s × 48/96 kHz × Legacy/Rate × Normalize, 스테레오 IR 파일(First channel) 8, 체인. 새 기본 Stereo는 의도된 차이 |
+| C++ 테스트 | PASS 173/173 | `tests/results/cpp_tests_v012.txt`, ASan `sanitizer_asan_v012.txt` |
+| 실제 DI | NOT TESTED | DI 폴더 위치 미확인 |
+| macOS v0.12 빌드·Logic | NOT TESTED | 사용자 실행 필요 |

@@ -44,6 +44,16 @@ void ChainView::layoutBlocks() {
     }
 }
 
+void ChainView::setSlotLevels(const float* peaks, double dt) {
+    bool changed = false;
+    for (int s = 0; s < Engine::kMaxSlots; ++s) {
+        const float before = slotLevel_[(size_t)s].heldLinear();
+        slotLevel_[(size_t)s].update(proc_.engine().effect(s) ? peaks[s] : 0.0f, dt);
+        changed = changed || before != slotLevel_[(size_t)s].heldLinear();
+    }
+    if (changed) repaint();
+}
+
 void ChainView::paint(juce::Graphics& g) {
     layoutBlocks();
     auto& e = proc_.engine();
@@ -80,6 +90,20 @@ void ChainView::paint(juce::Graphics& g) {
         // bypass LED
         g.setColour(byp ? colours::outline : colours::accent);
         g.fillEllipse(r.getRight() - 14, r.getBottom() - 14, 8, 8);
+        // v0.12 level strip: held output peak of this block (-60..+6 dBFS); red + badge above 0 dBFS. The chain is
+        // floating point - an over here is headroom information, it is not clipped unless it reaches the output.
+        {
+            const auto& lv = slotLevel_[(size_t)b.slot];
+            const float db = lv.heldDb();
+            const float w = juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 66.0f) * (r.getWidth() - 12.0f);
+            auto strip = juce::Rectangle<float>(r.getX() + 6.0f, r.getY() + 7.0f, w, 2.0f);
+            g.setColour(lv.heldLinear() >= 1.0f ? colours::clip : lv.heldLinear() >= 0.708f ? colours::warn : colours::accent.withAlpha(0.6f));
+            g.fillRect(strip);
+            if (lv.heldLinear() >= 1.0f) {
+                g.setFont(juce::FontOptions(10.0f));
+                g.drawText("+" + juce::String(db, 1), r.withTrimmedBottom(r.getHeight() - 22).withTrimmedRight(4).toNearestInt(), juce::Justification::topRight);
+            }
+        }
         if (fx->latencySamples() > 0) {
             g.setColour(colours::textDim);
             g.setFont(juce::FontOptions(10.0f));

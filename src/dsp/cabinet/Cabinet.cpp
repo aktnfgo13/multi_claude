@@ -25,6 +25,9 @@ Cabinet::Cabinet() {
     static const char* const kIrModes[] = {"Legacy (v0.10)", "Rate-consistent (v0.11)"};
     ParamInfo im{"ir_mode", "IR Processing", 0, 1, 1, ParamUnit::Choice}; im.choices = kIrModes; im.numChoices = 2;
     params_.add(im); // appended (R6): saves without it load as Legacy -> unchanged sound
+    static const char* const kIrCh[] = {"First channel (v0.11)", "Stereo L/R (v0.12)"};
+    ParamInfo ic{"ir_channels", "IR Channels", 0, 1, 1, ParamUnit::Choice}; ic.choices = kIrCh; ic.numChoices = 2;
+    params_.add(ic); // appended: saves without it use the first channel only (as before); mono IRs are unaffected
 }
 
 Cabinet::~Cabinet() {
@@ -41,16 +44,31 @@ void Cabinet::collectGarbage() { // message thread (plug-in timer / engine house
     freeRetired();
     // v0.11: Normalize / IR Processing changes take effect without reloading the IR (kernel rebuilt here,
     // never on the audio thread). Before, a changed Normalize switch only applied at the next IR load.
-    if (prepared_ && !rawIr_.empty() && (params_.getInt(kNormalize) != pubNormalize_ || params_.getInt(kIrMode) != pubMode_))
+    if (prepared_ && !rawIr_.empty() && (params_.getInt(kNormalize) != pubNormalize_ || params_.getInt(kIrMode) != pubMode_
+                                         || (!rawIrR_.empty() && params_.getInt(kIrChannels) != pubChannels_)))
         publishKernel();
 }
 
 bool Cabinet::loadIR(const std::vector<float>& ir, double irSampleRate, const std::string& name) {
     if (ir.empty() || irSampleRate <= 0) return false;
     rawIr_ = ir;
+    rawIrR_.clear(); // mono IR (loadIRStereo / loadIRFile set the second channel after this)
     rawSr_ = irSampleRate;
     irName_ = name;
     irPath_.clear(); // in-memory IR: no file reference (loadIRFile sets path and hash after this)
+    irHash_ = 0;
+    if (prepared_) publishKernel();
+    return true;
+}
+
+bool Cabinet::loadIRStereo(const std::vector<float>& left, const std::vector<float>& right, double irSampleRate,
+                           const std::string& name) {
+    if (left.empty() || right.size() != left.size() || irSampleRate <= 0) return false;
+    rawIr_ = left;
+    rawIrR_ = right;
+    rawSr_ = irSampleRate;
+    irName_ = name;
+    irPath_.clear();
     irHash_ = 0;
     if (prepared_) publishKernel();
     return true;
@@ -61,7 +79,9 @@ bool Cabinet::loadIRFile(const std::string& path, std::string* error) {
     if (!readWav(path, w, error)) return false;
     if (w.numFrames() == 0) { if (error) *error = "empty IR"; return false; }
     const auto slash = path.find_last_of("/\\");
-    if (!loadIR(w.channels[0], w.sampleRate, slash == std::string::npos ? path : path.substr(slash + 1))) {
+    const std::string shortName = slash == std::string::npos ? path : path.substr(slash + 1);
+    const bool stereo = w.channels.size() >= 2 && w.channels[1].size() == w.channels[0].size() && w.channels[1] != w.channels[0];
+    if (!(stereo ? loadIRStereo(w.channels[0], w.channels[1], w.sampleRate, shortName) : loadIR(w.channels[0], w.sampleRate, shortName))) {
         if (error) *error = "invalid IR";
         return false;
     }
@@ -155,34 +175,53 @@ bool Cabinet::setExtraStateWithContext(const std::string& state, const StateCont
 
 void Cabinet::publishKernel() {
     freeRetired();
-    std::vector<float> ir = resampleOffline(rawIr_, rawSr_, spec_.sampleRate);
     const size_t maxLen = (size_t)(kMaxIrSeconds * spec_.sampleRate);
     pubNormalize_ = params_.getInt(kNormalize);
     pubMode_ = params_.getInt(kIrMode);
+    pubChannels_ = params_.getInt(kIrChannels);
     const bool v11 = pubMode_ == kIrRateConsistent;
-    if (ir.size() > maxLen) {
-        ir.resize(maxLen);
-        if (v11) { // 10 ms raised-cosine fade at the 2 s cut (Legacy: hard cut, a step in long tails)
-            const size_t f = std::min(maxLen, (size_t)(0.01 * spec_.sampleRate));
-            for (size_t i = 0; i < f; ++i) ir[maxLen - f + i] *= (float)(0.5 + 0.5 * std::cos(3.14159265358979323846 * (i + 1) / (double)f));
+    const bool stereo = pubChannels_ == kIrStereo && !rawIrR_.empty();
+    auto prepareChannel = [&](const std::vector<float>& raw) {
+        std::vector<float> ir = resampleOffline(raw, rawSr_, spec_.sampleRate);
+        if (ir.size() > maxLen) {
+            ir.resize(maxLen);
+            if (v11) { // 10 ms raised-cosine fade at the 2 s cut (Legacy: hard cut, a step in long tails)
+                const size_t f = std::min(maxLen, (size_t)(0.01 * spec_.sampleRate));
+                for (size_t i = 0; i < f; ++i) ir[maxLen - f + i] *= (float)(0.5 + 0.5 * std::cos(3.14159265358979323846 * (i + 1) / (double)f));
+            }
         }
-    }
-    if (v11 && rawSr_ != spec_.sampleRate) {
-        // Rate-consistent: a resampled IR keeps its sample values, so its convolution gain scales with srOut/srIn
-        // (Legacy: +0.74 dB for a 44.1 kHz IR in a 48 kHz session, -6.02 dB for a 96 kHz IR). Compensate.
-        const float g = (float)(rawSr_ / spec_.sampleRate);
-        for (auto& v : ir) v *= g;
-    }
+        if (v11 && rawSr_ != spec_.sampleRate) {
+            // Rate-consistent: a resampled IR keeps its sample values, so its convolution gain scales with srOut/srIn
+            // (Legacy: +0.74 dB for a 44.1 kHz IR in a 48 kHz session, -6.02 dB for a 96 kHz IR). Compensate.
+            const float g = (float)(rawSr_ / spec_.sampleRate);
+            for (auto& v : ir) v *= g;
+        }
+        return ir;
+    };
+    auto energy = [](const std::vector<float>& x) { double e = 0.0; for (float v : x) e += (double)v * v; return e; };
+    std::vector<float> ir = prepareChannel(rawIr_), irR;
+    if (stereo) irR = prepareChannel(rawIrR_);
     if (pubNormalize_) {
-        double e = 0.0;
-        for (float v : ir) e += (double)v * v;
         // Legacy: unit energy at the session rate -> in-band gain grows with sqrt(fs) (+3 dB at 96 vs 48 kHz).
         // Rate-consistent: energy 48000 / fs, i.e. the same in-band gain at every session rate (48 kHz unchanged).
+        // Stereo: one gain for both channels from the mean energy (keeps the L/R balance of the file).
         const double target = v11 ? 48000.0 / spec_.sampleRate : 1.0;
-        if (e > 0.0) { const float s = (float)std::sqrt(target / e); for (auto& v : ir) v *= s; }
+        const double e = stereo ? 0.5 * (energy(ir) + energy(irR)) : energy(ir);
+        if (e > 0.0) {
+            const float s = (float)std::sqrt(target / e);
+            for (auto& v : ir) v *= s;
+            for (auto& v : irR) v *= s;
+        }
     }
     auto k = ConvolutionKernel::build(ir.data(), (int)ir.size());
+    if (stereo) k->right = ConvolutionKernel::build(irR.data(), (int)irR.size());
     delete pending_.exchange(k.release()); // replaces a not-yet-consumed kernel (message thread owns it)
+}
+
+void Cabinet::bindKernel(const ConvolutionKernel* k) { // audio thread (or not running)
+    conv_[0].setKernel(k);
+    for (int c = 1; c < kMaxChannels; ++c) conv_[c].setKernel(k && k->right ? k->right.get() : k);
+    stereoActive_.store(k != nullptr && k->right != nullptr, std::memory_order_relaxed);
 }
 
 void Cabinet::prepareDsp(const ProcessSpec& spec) {
@@ -190,12 +229,13 @@ void Cabinet::prepareDsp(const ProcessSpec& spec) {
     fadeStep_ = (float)(1.0 / (0.005 * spec.sampleRate));
     // re-prepare with a new sample rate: rebuild the kernel synchronously (not running)
     delete active_; active_ = nullptr;
+    bindKernel(nullptr);
     delete pending_.exchange(nullptr);
     prepared_ = true;
     if (!rawIr_.empty()) {
         publishKernel();
         active_ = pending_.exchange(nullptr);
-        for (auto& c : conv_) c.setKernel(active_);
+        bindKernel(active_);
     }
 }
 
@@ -253,7 +293,7 @@ void Cabinet::processSub(AudioBlock& b) {
                 if (k) {
                     ConvolutionKernel* old = active_;
                     active_ = k;
-                    for (auto& c : conv_) c.setKernel(active_);
+                    bindKernel(active_);
                     if (old) {
                         bool stored = false;
                         for (auto& r : retired_) {
@@ -262,7 +302,7 @@ void Cabinet::processSub(AudioBlock& b) {
                         }
                         if (!stored) { // retire list full (GC not run): undo swap, retry next block
                             active_ = old;
-                            for (auto& c : conv_) c.setKernel(old);
+                            bindKernel(old);
                             ConvolutionKernel* expected = nullptr;
                             if (!pending_.compare_exchange_strong(expected, k)) retired_[kRetired - 1].store(k); // never freed on audio thread
                         }

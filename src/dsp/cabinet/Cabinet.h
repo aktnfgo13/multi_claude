@@ -17,7 +17,8 @@ namespace mfx {
 
 class Cabinet : public ControlRateEffect {
 public:
-    enum P { kSource, kSimModel, kLowCut, kHighCut, kIrLevel, kMix, kNormalize, kIrMode /* v0.11 */ };
+    enum P { kSource, kSimModel, kLowCut, kHighCut, kIrLevel, kMix, kNormalize, kIrMode /* v0.11 */, kIrChannels /* v0.12 */ };
+    enum IrChannels { kIrFirstChannel = 0, kIrStereo = 1 };
     enum IrMode { kIrLegacy = 0, kIrRateConsistent = 1 };
     static constexpr int kMaxIrSeconds = 2;
     Cabinet();
@@ -29,6 +30,12 @@ public:
     /// Message thread. IR in any sample rate (first channel used). Resampled to engine rate.
     bool loadIR(const std::vector<float>& ir, double irSampleRate, const std::string& sourceName = {});
     bool loadIRFile(const std::string& path, std::string* error = nullptr);
+    /// v0.12: stereo IR (L / R kernels; used when IR Channels = Stereo, otherwise the left channel only).
+    bool loadIRStereo(const std::vector<float>& left, const std::vector<float>& right, double irSampleRate,
+                      const std::string& sourceName = {});
+    bool irIsStereo() const { return !rawIrR_.empty(); }
+    /// True while a stereo kernel is active (mono input then becomes stereo at this slot).
+    bool createsStereo() const override { return stereoActive_.load(std::memory_order_relaxed) && params_.getInt(kSource) == 1; }
     bool hasIR() const { return !rawIr_.empty(); }
     const std::string& irName() const { return irName_; }
 
@@ -43,6 +50,7 @@ public:
     void collectGarbage() override;
     bool legacyValueForMissingParam(int index, float& v) const override {
         if (index == kIrMode) { v = (float)kIrLegacy; return true; } // pre-v0.11 saves keep the old IR processing
+        if (index == kIrChannels) { v = (float)kIrFirstChannel; return true; } // pre-v0.12 saves: first channel only
         return false;
     }
 
@@ -55,13 +63,15 @@ protected:
 private:
     void publishKernel();
     void freeRetired();
-    std::vector<float> rawIr_;
+    void bindKernel(const ConvolutionKernel* k);
+    std::vector<float> rawIr_, rawIrR_; // rawIrR_: second channel of a stereo IR file (empty = mono)
     double rawSr_ = 48000.0;
     std::string irPath_, irName_;
     uint64_t irHash_ = 0;
     std::string unresolvedState_; // reference that could not be resolved: kept so re-saving does not lose it
     bool prepared_ = false;
-    int pubNormalize_ = -1, pubMode_ = -1; // settings the active kernel was built with (message thread)
+    int pubNormalize_ = -1, pubMode_ = -1, pubChannels_ = -1;
+    std::atomic<bool> stereoActive_{false}; // settings the active kernel was built with (message thread)
 
     Convolver conv_[kMaxChannels];
     ConvolutionKernel* active_ = nullptr;

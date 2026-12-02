@@ -396,8 +396,10 @@ model 3의 노브 의미는 Codex 그대로입니다(Headroom = 레일 ±3.9 dB 
 | `mix` | IR Mix | 0…100 | 100 | % | linear |
 | `normalize` | Normalize | 0…1 | 1 |  | linear |
 | `ir_mode` | IR Processing | Legacy (v0.10) / Rate-consistent (v0.11) | 1 |  | linear |
+| `ir_channels` | IR Channels | First channel (v0.11) / Stereo L/R (v0.12) | 1 |  | linear |
 
 `ir_mode`는 v0.11에서 맨 뒤에 추가(기존 ID·순서 불변). 이 파라미터가 없는 저장값·프리셋은 Legacy(0)로 열립니다.
+`ir_channels`는 v0.12에서 맨 뒤에 추가. 없는 저장값은 First channel(0) — 스테레오 IR 파일도 v0.11처럼 첫 채널만 사용. 모노 IR에는 영향 없음.
 
 ### `chorus` — Chorus
 

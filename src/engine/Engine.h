@@ -111,6 +111,10 @@ public:
     InputMode inputMode() const { return (InputMode)inputMode_.load(); }
     /// Read and reset peak-hold values.
     MeterValues readMeters();
+    /// v0.12: peak (linear) at the output of each slot since the last call, indexed by slot id (kMaxSlots values).
+    /// The engine runs in floating point: a slot peak above 1.0 (0 dBFS) is not clipped inside the chain; it only
+    /// clips if it reaches a fixed-point output (see MeterValues::outClip). Read and reset (message thread).
+    void readSlotPeaks(float* peaks);
     /// Real-time analysis tap (chain input / output). Disabled by default; never changes the output.
     AnalysisTap& analysisTap() { return tap_; }
 
@@ -180,6 +184,7 @@ private:
     std::atomic<float> mInPeak_{0}, mOutPeak_{0}, mInRms_{0}, mOutRms_{0}, mCpu_{0}, mCpuPeak_{0};
     std::atomic<bool> mInClip_{false}, mOutClip_{false}, mInHot_{false}, mInNonFinite_{false};
     std::atomic<float> mSrcPeak_{0};
+    std::atomic<float> mSlotPeak_[kMaxSlots] = {};
     AnalysisTap tap_;
     static int routingLatency(const Routing& r);
     float inMs_ = 0.0f, outMs_ = 0.0f, rmsCoef_ = 0.0f, cpuAvg_ = 0.0f;

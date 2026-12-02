@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "core/MeterBallistics.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/AnalysisView.h"
 #include "ui/ChainView.h"
@@ -33,6 +34,9 @@ public:
     ~Editor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (e.eventComponent == &outLevel_) { outHold_.reset(); inHold_.reset(); }
+    }
 
 private:
     void timerCallback() override;
@@ -46,7 +50,9 @@ private:
     void showVisualize(bool v);
     juce::ComboBox inputMode_;
     juce::Slider inGain_, outGain_, parMix_;
-    juce::Label inLabel_, outLabel_, mixLabel_, cpu_, latency_, srcLevel_;
+    juce::Label inLabel_, outLabel_, mixLabel_, cpu_, latency_, srcLevel_, outLevel_;
+    PeakHoldMeter outHold_, inHold_; // v0.12: held peaks + latched over-0-dBFS (click the read-out to reset)
+    double lastMeterTime_ = 0.0;
     MeterBar inMeter_, outMeter_;
     ui::ChainView chain_;
     ui::ParamPanel panel_;

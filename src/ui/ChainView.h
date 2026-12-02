@@ -5,7 +5,10 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <functional>
+
+#include "core/MeterBallistics.h"
 
 #include "plugin/PluginProcessor.h"
 
@@ -25,6 +28,8 @@ public:
     void setSelected(int slot);
     std::function<void(int)> onSelectionChanged;
     std::function<void()> onStructureChanged;
+    /// v0.12: per-slot output peaks (linear, Engine::readSlotPeaks) -> level strip + "over 0 dBFS" badge per block.
+    void setSlotLevels(const float* peaks, double dtSeconds);
 
 private:
     struct Block { int slot; Lane lane; int index; juce::Rectangle<float> r; };
@@ -42,6 +47,7 @@ private:
     int dragSlot_ = -1;
     juce::Point<float> dragPos_;
     bool dragging_ = false;
+    std::array<PeakHoldMeter, Engine::kMaxSlots> slotLevel_;
 };
 
 } // namespace mfx::ui

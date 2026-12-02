@@ -11,6 +11,7 @@
 #include "dsp/cabinet/Cabinet.h"
 #include "engine/AnalysisWorker.h"
 #include "engine/EffectFactory.h"
+#include "core/MeterBallistics.h"
 #include "engine/Engine.h"
 #include "platform/WavFile.h"
 #include "presets/Preset.h"
@@ -234,6 +235,107 @@ TEST(integration, cabinet_ir_reference_survives_moves_and_missing_files) {
     // 5) legacy state (plain path) still loads
     { Cabinet c; std::string e2; CHECK(c.setExtraState((root / "a" / "cab.wav").string(), &e2)); CHECK(c.hasIR()); }
     fs::remove_all(root);
+}
+
+// v0.12: stereo IR files -> independent L / R kernels (IR Channels = Stereo, default for new instances).
+// Mono IRs and pre-v0.12 saves (first channel only) are unchanged.
+TEST(integration, cabinet_stereo_ir_lr_kernels_engine_and_preset) {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "mfx_stereo_ir_test";
+    fs::remove_all(root);
+    fs::create_directories(root);
+    WavData st; st.sampleRate = 48000;
+    st.channels.assign(2, std::vector<float>(600, 0.0f));
+    st.channels[0][10] = 0.5f;  // L: delay 10, gain 0.5
+    st.channels[1][37] = -0.25f; // R: delay 37, gain -0.25
+    const std::string path = (root / "st.wav").string();
+    CHECK(writeWav(path, st));
+    auto run = [](Engine& e, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r) {
+        l.assign(x.size(), 0.0f); r.assign(x.size(), 0.0f);
+        for (size_t p = 0; p < x.size(); p += 256) {
+            const int n = (int)std::min<size_t>(256, x.size() - p);
+            const float* in[1] = {x.data() + p}; float* out[2] = {l.data() + p, r.data() + p};
+            e.process(in, 1, out, 2, n);
+        }
+    };
+    auto cabEngine = [&](float channels, Engine& e) {
+        e.prepare(48000, 256);
+        auto c = createEffect("cabinet");
+        c->setParam("source", 1.0f); c->setParam("normalize", 0.0f); c->setParam("low_cut_hz", 20.0f); c->setParam("high_cut_hz", 20000.0f);
+        c->setParam("ir_channels", channels);
+        CHECK(static_cast<Cabinet*>(c.get())->loadIRFile(path));
+        CHECK(static_cast<Cabinet*>(c.get())->irIsStereo());
+        e.addEffect(std::move(c));
+        std::vector<float> l, r; run(e, std::vector<float>(4096, 0.0f), l, r); e.collectGarbage();
+    };
+    const auto x = makeNoise(9600, 0.3, 9);
+    // stereo: mono input -> L = 0.5 x[n-10], R = -0.25 x[n-37] (exact taps; 20 Hz / 20 kHz cut filters bypassed)
+    { Engine e; cabEngine(1.0f, e); std::vector<float> l, r; run(e, x, l, r);
+      double el = 0, er = 0;
+      for (size_t i = 100; i < x.size(); ++i) { el = std::max(el, (double)std::fabs(l[i] - 0.5f * x[i - 10])); er = std::max(er, (double)std::fabs(r[i] + 0.25f * x[i - 37])); }
+      CHECK_MSG(el < 1e-5 && er < 1e-5, "stereo IR error L " << el << " R " << er); }
+    // first channel (legacy): both outputs = left kernel, identical to a mono IR load of channel 0
+    { Engine e; cabEngine(0.0f, e); std::vector<float> l, r; run(e, x, l, r);
+      Cabinet m; m.setParam("source", 1.0f); m.setParam("normalize", 0.0f); m.setParam("low_cut_hz", 20.0f); m.setParam("high_cut_hz", 20000.0f);
+      m.prepare({48000.0, 256, 1}); CHECK(m.loadIR(st.channels[0], 48000.0)); processMono(m, std::vector<float>(4096, 0.0f), 256);
+      const auto y = processMono(m, x, 256);
+      bool same = true; for (size_t i = 0; i < x.size(); ++i) same = same && l[i] == y[i] && r[i] == y[i];
+      CHECK_MSG(same, "first-channel mode must equal the mono path bit for bit"); }
+    // preset round trip keeps the IR Channels choice; a v0.11 save (no ir_channels) opens as first channel
+    { Engine e; cabEngine(1.0f, e);
+      const std::string pp = (root / "p.json").string();
+      CHECK(savePresetFile(e, "st", pp));
+      Engine f; f.prepare(48000, 256); CHECK(loadPresetFile(f, pp).ok);
+      auto* c = static_cast<Cabinet*>(f.effect(f.allSlotsInOrder()[0]));
+      CHECK(c->irIsStereo() && c->params().getInt(Cabinet::kIrChannels) == Cabinet::kIrStereo);
+      float lv = -1.0f; CHECK(c->legacyValueForMissingParam(Cabinet::kIrChannels, lv) && lv == (float)Cabinet::kIrFirstChannel); }
+    // stereo normalize: one gain for both channels (L/R ratio of the file kept)
+    { Cabinet c; c.setParam("source", 1.0f); c.setParam("low_cut_hz", 20.0f); c.setParam("high_cut_hz", 20000.0f);
+      c.prepare({48000.0, 256, 2}); CHECK(c.loadIRFile(path));
+      std::vector<float> l(4096, 0.0f), r(4096, 0.0f); runEffect(c, l, &r, 256); c.collectGarbage();
+      l.assign(2048, 0.0f); r.assign(2048, 0.0f); l[0] = r[0] = 1.0f; runEffect(c, l, &r, 256);
+      double pl = 0, pr = 0; for (size_t i = 0; i < l.size(); ++i) { pl = std::max(pl, (double)std::fabs(l[i])); pr = std::max(pr, (double)std::fabs(r[i])); }
+      CHECK_MSG(std::fabs(pl / pr - 2.0) < 1e-3, "L/R ratio " << pl / pr); }
+    fs::remove_all(root);
+}
+
+// v0.12 gain staging: per-slot peaks show where the (floating point) chain passes 0 dBFS without changing the
+// signal; PeakHoldMeter holds / releases and latches "over".
+TEST(integration, gain_staging_slot_peaks_and_peak_hold) {
+    Engine e;
+    e.prepare(48000, 256);
+    auto up = createEffect("utility"); up->setParam("gain", 12.0f);
+    auto down = createEffect("utility"); down->setParam("gain", -12.0f);
+    const int s0 = e.addEffect(std::move(up)), s1 = e.addEffect(std::move(down));
+    const auto x = makeSine(48000, 220, 0.5, 9600); // -6 dBFS
+    std::vector<float> l(x.size()), r(x.size());
+    for (size_t p = 0; p < x.size(); p += 256) {
+        const int n = (int)std::min<size_t>(256, x.size() - p);
+        const float* in[1] = {x.data() + p}; float* out[2] = {l.data() + p, r.data() + p};
+        e.process(in, 1, out, 2, n);
+    }
+    float pk[Engine::kMaxSlots];
+    e.readSlotPeaks(pk);
+    CHECK_MSG(std::fabs(db(pk[s0]) - 6.0) < 0.1, "slot 0 peak " << db(pk[s0]));   // +12 dB on -6 dBFS: +6 dBFS inside
+    CHECK_MSG(std::fabs(db(pk[s1]) + 6.0) < 0.1, "slot 1 peak " << db(pk[s1]));
+    const auto m = e.readMeters();
+    CHECK(!m.outClip && m.outPeak < 1.0f);                                          // output fine, internal over visible
+    double err = 0; for (size_t i = 2000; i < x.size(); ++i) err = std::max(err, (double)std::fabs(l[i] - x[i]));
+    CHECK_MSG(err < 1e-5, "metering must not change the signal: " << err);
+    e.readSlotPeaks(pk);
+    CHECK(pk[s0] == 0.0f && pk[s1] == 0.0f);                                        // read and reset
+    PeakHoldMeter h(1.0, 20.0);
+    h.update(0.5f, 0.05);
+    for (int i = 0; i < 10; ++i) h.update(0.1f, 0.05);                              // 0.5 s: still held
+    CHECK(std::fabs(h.heldLinear() - 0.5f) < 1e-6f && !h.over());
+    for (int i = 0; i < 30; ++i) h.update(0.1f, 0.05);                              // released at 20 dB/s, floor = input
+    CHECK(h.heldLinear() < 0.5f && h.heldLinear() >= 0.1f);
+    h.update(1.2f, 0.05);
+    CHECK(h.over() && std::fabs(h.maxLinear() - 1.2f) < 1e-6f);
+    h.update(0.0f, 5.0);
+    CHECK(h.over());                                                                 // latched
+    h.reset();
+    CHECK(!h.over() && h.heldLinear() == 0.0f);
 }
 
 TEST(integration, analysis_tap_concurrent_producer_consumer) {
