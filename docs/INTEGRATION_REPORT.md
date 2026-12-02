@@ -319,5 +319,7 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | C++ 전체 | PASS 170/170 | `cpp_tests.json` |
 | ASan+UBSan | PASS 0건 | `sanitizer_asan_v10.txt` |
 | CPU(스테레오 48 kHz, 전체 테스트 중): pitch_shifter LL 0.66 %, HQ ≈ 1.8 %(하니스), octaver 2.41 %, harmonizer 1.60 %, whammy 0.57 %, micro_pitch 0.72 % | 측정 | `per_effect_cost` |
+| Linux arm64 VM(사용자 Mac, macOS 네이티브 아님): Pitch 7종 + extremes + Custom Drive model 3 기준 렌더 + 프리셋·블록·바이패스·병렬 13개 PASS | PASS | `arm64_linux_vm_tests_v10.txt` |
+| Mac 작업 폴더 80d7565 → 3591708(fast-forward, Mac 로그 보존) | 완료 | — |
 | 플러그인 빌드(Pitch 카테고리 색상 추가) | Linux 미빌드 — Mac 스크립트로 확인 필요 | — |
 | macOS·auval·Logic 청취 | NOT TESTED | K-068 |

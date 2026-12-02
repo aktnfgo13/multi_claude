@@ -1,0 +1,14 @@
+# v0.10 (3591708) Linux arm64 VM on user's Mac (Ubuntu 22.04, g++ 11.4, -O2) - NOT macOS native. Focused tests (pitch + engine + regression-relevant), 2026-12-02
+pitch_v10_yin: 1 passed, 0 failed, 9 checks
+pitch_v10_pv: 1 passed, 0 failed, 24 checks
+pitch_shifter: 2 passed, 0 failed, 15 checks
+octaver: 1 passed, 0 failed, 7 checks
+harmonizer: 1 passed, 0 failed, 14 checks
+whammy: 2 passed, 0 failed, 12 checks
+micro_pitch: 1 passed, 0 failed, 2 checks
+pitch_v10_extremes: 1 passed, 0 failed, 80 checks
+custom_drive_model3: 3 passed, 0 failed, 18 checks
+factory_presets: 1 passed, 0 failed, 29 checks
+block_size: 1 passed, 0 failed, 47 checks
+bypass_signal: 1 passed, 0 failed, 2 checks
+parallel_lanes: 1 passed, 0 failed, 3 checks
