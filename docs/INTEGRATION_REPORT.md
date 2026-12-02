@@ -367,5 +367,6 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | 실시간 안정성 | PASS / K-079 | 할당 0(no_heap 8개), 동시성, 블록·바이패스·프리셋 ASan 0건. Pitch HQ 96 kHz·64/128 블록 p99 데드라인 초과(K-079) |
 | v0.11 비트 동일 | PASS 166/166 | 프리셋 14×2, 전 이펙트×블록 64/256, Custom Drive 0–3, AB763 M1/M2 1/2/4x, Pitch HQ, 모노 IR 44.1/48 kHz·2.5 s × 48/96 kHz × Legacy/Rate × Normalize, 스테레오 IR 파일(First channel) 8, 체인. 새 기본 Stereo는 의도된 차이 |
 | C++ 테스트 | PASS 173/173 | `tests/results/cpp_tests_v012.txt`, ASan `sanitizer_asan_v012.txt` |
+| Linux arm64 VM(사용자 Mac, macOS 네이티브 아님) | PASS: 집중 테스트 72개, Cabinet IR v0.11과 비트 동일, 벤치(48 kHz/128: M2 2x 1.1 %, Model 3 2x 1.3 %, 2 s IR 4.4 %, 전체 체인 4.2 %; Pitch HQ 96 kHz/64 p99 51 %) | `arm64_linux_vm_tests_v12.txt`, `bench_v012_arm64_linux_vm.csv` |
 | 실제 DI | NOT TESTED | DI 폴더 위치 미확인 |
 | macOS v0.12 빌드·Logic | NOT TESTED | 사용자 실행 필요 |

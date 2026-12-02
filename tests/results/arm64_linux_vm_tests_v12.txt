@@ -1,0 +1,11 @@
+# v0.12 focused tests - Linux arm64 VM on the user's Mac (g++ -O2; NOT macOS native), source e3b95b9, 2026-12-02
+cabinet:      5 passed, 0 failed, 57 checks
+gain_staging: 3 passed, 0 failed, 149 checks
+custom_drive: 21 passed, 0 failed, 917 checks
+ab763:        12 passed, 0 failed, 62 checks
+preset:       8 passed, 0 failed, 208 checks
+block:        7 passed, 0 failed, 1022 checks
+bypass:       8 passed, 0 failed, 21 checks
+no_heap:      8 passed, 0 failed, 16 checks
+# Cabinet IR output (0.05/0.5/2.5 s IRs, normalize off/on, stereo block, 48 kHz): v0.11 objects vs v0.12 objects -> ARM-BIT-IDENTICAL
+# CPU benchmark (mfx_bench --secs 1.5, 48/96 kHz x 64/128/256, 4 vCPU VM): tests/results/bench_v012_arm64_linux_vm.csv
