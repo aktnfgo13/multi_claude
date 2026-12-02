@@ -395,6 +395,9 @@ model 3의 노브 의미는 Codex 그대로입니다(Headroom = 레일 ±3.9 dB 
 | `ir_level_db` | IR Level | -24…24 | 0 | dB | linear |
 | `mix` | IR Mix | 0…100 | 100 | % | linear |
 | `normalize` | Normalize | 0…1 | 1 |  | linear |
+| `ir_mode` | IR Processing | Legacy (v0.10) / Rate-consistent (v0.11) | 1 |  | linear |
+
+`ir_mode`는 v0.11에서 맨 뒤에 추가(기존 ID·순서 불변). 이 파라미터가 없는 저장값·프리셋은 Legacy(0)로 열립니다.
 
 ### `chorus` — Chorus
 

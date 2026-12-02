@@ -73,4 +73,5 @@
 - v0.10 피치 목표치: 음정 오차 < 1 cent(사인, 두 엔진·44.1/48/96 kHz), YIN B1–E5 실패 < 2 %·중앙 오차 < 15 c, HQ 코드 목표 외 에너지 < −15 dB, 반음 점프·Whammy 무작위 이동 시 > 6–8 kHz 클릭 성분 < −40 dBFS, Micro Pitch 모노 합산 대역 편차 < 6 dB, L = R 입력 → L = R 출력.
 - v0.9 리버브 목표치: RT60 오차 < 15 %(1 kHz), 전환·Size 변경 시 > 3 kHz 클릭 성분 < −70 dBFS, Freeze 60 s 드리프트 < 3 dB, 덕킹 드라이 오차 < 1e−5.
 - Reverb Level 3: IR 기반 비교(상용 플레이트 IR은 라이선스 확인 필요), 청취.
+- v0.11 앰프·드라이브·캐비닛 측정 기준(측정값, 청취 아님): AB763 응답의 레이트·OS 편차 < 0.6 dB, Custom Drive model 3 기본값 앨리어싱 −91.5 dB(2x), Cabinet IR 응답 오차 ≤ 0.14 dB(40 Hz–16 kHz, 44.1/48/96 kHz IR), 지연 0. 상용 기준(UAFX Dream '65, Fractal, Jan Ray)과의 비교는 기준 데이터가 없어 **NOT VERIFIED**.
 - 모든 Level 5 주장: 동일 입력·레벨 매칭 ABX와 정량 지표를 함께 공개.

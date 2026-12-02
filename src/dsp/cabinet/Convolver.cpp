@@ -83,7 +83,17 @@ void Convolver::processBlock() {
         const int idx = ((fdlPos_ - (j - 1)) % maxParts_ + maxParts_) % maxParts_;
         const auto* X = fdl_[(size_t)idx].data();
         const auto* H = kernel_->parts[(size_t)(j - 1)].data();
-        for (int b = 0; b < nb; ++b) acc_[(size_t)b] += X[b] * H[b];
+        // v0.11: explicit complex multiply-add. std::complex operator* without -ffast-math compiles to a call to
+        // __mulsc3 (C Annex G NaN/Inf recovery) per bin - the dominant cost of long IRs. For finite values the
+        // result is the same (ac - bd, ad + bc); the kernel and input spectra are always finite here.
+        auto* A = reinterpret_cast<float*>(acc_.data());
+        const auto* xf = reinterpret_cast<const float*>(X);
+        const auto* hf = reinterpret_cast<const float*>(H);
+        for (int b = 0; b < nb; ++b) {
+            const float xr = xf[2 * b], xi = xf[2 * b + 1], hr = hf[2 * b], hi = hf[2 * b + 1];
+            A[2 * b] += xr * hr - xi * hi;
+            A[2 * b + 1] += xr * hi + xi * hr;
+        }
     }
     fft_.inverseReal(acc_.data(), timeBuf_.data(), scratch_.data());
     for (int i = 0; i < B; ++i) {

@@ -498,6 +498,12 @@ Custom(3단 중립). 모델별 출력 트림은 합성 DI·기본 노브에서 �
 * User IR: 제로 지연 분할 컨볼루션(앞 64탭 직접 연산 + 64샘플 균일 분할 FFT, 주파수 영역 지연선), 최대 2 s.
   IR은 메시지 스레드에서 Kaiser 윈도 sinc로 엔진 샘플레이트에 리샘플, (옵션) 에너지 정규화 후 5 ms 페이드로 교체.
   스테레오 IR은 첫 채널만 사용.
+* v0.11 `ir_mode`(IR Processing, 맨 뒤 추가): **Rate-consistent**(새 인스턴스 기본) — 리샘플된 IR에 `srIR/srEngine`을 곱해
+  (연속 시간 응답 유지) 세션·IR 샘플레이트와 무관하게 같은 레벨, Normalize 목표 에너지 `48000/fs`(48 kHz는 기존과 동일),
+  2 s 초과 IR은 끝 10 ms 상승 코사인 페이드. **Legacy**(v0.10, 파라미터 없는 저장값·프리셋) — 기존 그대로.
+  두 모드 모두 Normalize·IR Processing 변경은 메시지 스레드 `collectGarbage()`에서 커널을 다시 만들어 즉시 반영(오디오 스레드 할당 없음).
+  측정(합성 IR, 48 kHz 엔진): 48 kHz IR 오차 0.00 dB/0°, 44.1 kHz IR +0.74 → 0.00 dB, 96 kHz IR −6.02 → 0.00 dB(40 Hz–16 kHz ≤ 0.14 dB, 75 Hz–8 kHz 위상 0°), 지연 0.
+* v0.11 컨볼루션 내부 루프: `std::complex` 곱(→ `__mulsc3` 호출) 대신 명시적 실수 연산 — 출력 비트 동일, 약 2배 빠름.
 * Built-in Sim: 필터 기반 3종(4x12 Closed / 2x12 Open / 1x12 Combo) — 실제 캐비닛 측정값 아님.
 * Low/High Cut(최소/최대 위치 = 실제 바이패스), IR Level, IR Mix.
 

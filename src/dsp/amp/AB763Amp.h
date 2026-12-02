@@ -91,7 +91,7 @@ public:
     float lastSupplyVolts() const { return bPlus_[0]; }
     AB763Amp();
     const char* typeId() const override { return "amp_ab763"; }
-    const char* displayName() const override { return "AB763 Normal (M1)"; }
+    const char* displayName() const override { return "AB763 Normal"; } // v0.11: was "(M1)" although M2 is the default
     const char* category() const override { return "Amp"; }
 
     static constexpr double kVoltsPerFullScale = 1.0;  // 0 dBFS at the input = 1 V peak at the input jack

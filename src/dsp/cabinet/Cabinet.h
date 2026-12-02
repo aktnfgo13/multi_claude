@@ -17,7 +17,8 @@ namespace mfx {
 
 class Cabinet : public ControlRateEffect {
 public:
-    enum P { kSource, kSimModel, kLowCut, kHighCut, kIrLevel, kMix, kNormalize };
+    enum P { kSource, kSimModel, kLowCut, kHighCut, kIrLevel, kMix, kNormalize, kIrMode /* v0.11 */ };
+    enum IrMode { kIrLegacy = 0, kIrRateConsistent = 1 };
     static constexpr int kMaxIrSeconds = 2;
     Cabinet();
     ~Cabinet() override;
@@ -40,6 +41,10 @@ public:
     uint64_t irHash() const { return irHash_; }
     static uint64_t hashSamples(const std::vector<float>& x);
     void collectGarbage() override;
+    bool legacyValueForMissingParam(int index, float& v) const override {
+        if (index == kIrMode) { v = (float)kIrLegacy; return true; } // pre-v0.11 saves keep the old IR processing
+        return false;
+    }
 
 protected:
     void prepareDsp(const ProcessSpec& spec) override;
@@ -49,12 +54,14 @@ protected:
 
 private:
     void publishKernel();
+    void freeRetired();
     std::vector<float> rawIr_;
     double rawSr_ = 48000.0;
     std::string irPath_, irName_;
     uint64_t irHash_ = 0;
     std::string unresolvedState_; // reference that could not be resolved: kept so re-saving does not lose it
     bool prepared_ = false;
+    int pubNormalize_ = -1, pubMode_ = -1; // settings the active kernel was built with (message thread)
 
     Convolver conv_[kMaxChannels];
     ConvolutionKernel* active_ = nullptr;

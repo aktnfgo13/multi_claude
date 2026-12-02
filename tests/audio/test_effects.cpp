@@ -234,6 +234,52 @@ TEST(audio, cabinet_ir_delta_and_resampled_ir) {
     c.collectGarbage();
 }
 
+// v0.11: IR Processing "Rate-consistent" (default for new instances) - the same IR gives the same level at every
+// session / IR sample rate, Normalize changes apply without reloading, pre-v0.11 saves stay on Legacy.
+TEST(audio, cabinet_ir_rate_consistent_gain_and_live_normalize) {
+    auto sum = [](const std::vector<float>& y) { double a = 0; for (float v : y) a += v; return a; }; // DC gain of the IR path
+    std::vector<float> ir(480, 0.0f); for (size_t i = 0; i < ir.size(); ++i) ir[i] = 0.02f * (float)std::exp(-(double)i / 60.0);
+    auto dcGain = [&](double fsEng, double fsIr, int mode, bool norm) {
+        Cabinet c;
+        c.setParam("source", 1.0f); c.setParam("low_cut_hz", 20.0f); c.setParam("high_cut_hz", 20000.0f);
+        c.setParam("normalize", norm ? 1.0f : 0.0f); c.setParam("ir_mode", (float)mode);
+        c.prepare({fsEng, 256, 1});
+        std::vector<float> irx; // IR sampled at fsIr (same seconds, same continuous-time response)
+        irx.assign((size_t)(ir.size() * fsIr / 48000.0), 0.0f);
+        for (size_t i = 0; i < irx.size(); ++i) irx[i] = 0.02f * (float)std::exp(-(double)i * 48000.0 / fsIr / 60.0) * (float)(48000.0 / fsIr);
+        CHECK(c.loadIR(irx, fsIr, "exp"));
+        processMono(c, std::vector<float>(4096, 0.0f), 256);
+        return sum(processMono(c, makeImpulse((size_t)fsEng), 256));
+    };
+    const double ref = dcGain(48000, 48000, Cabinet::kIrRateConsistent, false);
+    CHECK_MSG(std::fabs(db(dcGain(48000, 48000, Cabinet::kIrLegacy, false) / ref)) < 0.01, "48k/48k must equal Legacy");
+    for (double fsIr : {44100.0, 96000.0}) {
+        const double g = db(dcGain(48000, fsIr, Cabinet::kIrRateConsistent, false) / ref);
+        CHECK_MSG(std::fabs(g) < 0.1, "IR " << fsIr << " in 48k session: " << g << " dB");
+    }
+    const double refN = dcGain(48000, 48000, Cabinet::kIrRateConsistent, true);
+    for (double fsEng : {44100.0, 96000.0}) {
+        const double g = db(dcGain(fsEng, 48000, Cabinet::kIrRateConsistent, true) / refN);
+        CHECK_MSG(std::fabs(g) < 0.1, "normalized IR in " << fsEng << " session: " << g << " dB");
+    }
+    // Normalize toggled after loading -> kernel rebuilt by collectGarbage (message thread), no reload needed
+    Cabinet c;
+    c.setParam("source", 1.0f); c.setParam("low_cut_hz", 20.0f); c.setParam("high_cut_hz", 20000.0f); c.setParam("normalize", 0.0f);
+    c.prepare({48000.0, 256, 1});
+    CHECK(c.loadIR(ir, 48000.0, "exp"));
+    processMono(c, std::vector<float>(4096, 0.0f), 256);
+    const double off = sum(processMono(c, makeImpulse(48000), 256));
+    c.setParam("normalize", 1.0f);
+    c.collectGarbage();
+    processMono(c, std::vector<float>(4096, 0.0f), 256);
+    const double on = sum(processMono(c, makeImpulse(48000), 256));
+    CHECK_MSG(std::fabs(db(on / off)) > 3.0, "normalize toggle had no effect: " << db(on / off) << " dB");
+    // pre-v0.11 preset (no ir_mode) -> Legacy
+    float lv = -1.0f;
+    CHECK(c.legacyValueForMissingParam(Cabinet::kIrMode, lv) && lv == (float)Cabinet::kIrLegacy);
+    c.collectGarbage();
+}
+
 TEST(audio, amp_models_ordered_by_distortion) {
     double prevThd = -1.0;
     for (int m = 0; m < 3; ++m) {

@@ -298,7 +298,8 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | v0.9.1 대비 비트 동일: 프리셋 01–14(2신호), 다른 이펙트 전부, Custom Drive v1/v2/ADAA 9설정 | PASS 119/119 | 렌더 `cmp` |
 | 새 Custom Drive 기본 소리(model 3) | 의도된 변화 | D-082 |
 | Custom Drive NaN 입력 가드(직접 호출 경로) | 추가 | K-067 |
-| macOS 빌드·auval·Logic 청취 | NOT TESTED | 사용자 실행 필요 |
+| macOS arm64 네이티브 v0.10(7aba33f, 사용자 실행 12-02 15:10·15:14) | PASS: 빌드·C++ 170/170·auval | `tests/results/macos_*_20261202-151054/151440.txt` |
+| macOS v0.11 빌드·auval·Logic 청취 | NOT TESTED | 사용자 실행 필요 |
 
 ---
 # 추가: v0.10 Premium Pitch Engine (2026-12-02)
@@ -323,3 +324,25 @@ python3 research/spice/run_spice.py tolerance …     → E-018
 | Mac 작업 폴더 80d7565 → 3591708(fast-forward, Mac 로그 보존) | 완료 | — |
 | 플러그인 빌드(Pitch 카테고리 색상 추가) | Linux 미빌드 — Mac 스크립트로 확인 필요 | — |
 | macOS·auval·Logic 청취 | NOT TESTED | K-068 |
+
+---
+# 추가: v0.11 Premium Amp / Drive / Cabinet Quality (2026-12-02)
+측정은 Linux x86_64 클라우드(Release, 2코어 공유 VM). 청취 결과 아님. 세부 수치 `tests/results/v011_measurements.txt`.
+
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| AB763 M1/M2 클린·응답·노이즈 이득 | 측정, 결함 없음 | M2 vol 2–10 소신호 이득 −11.5…24.8 dB, 1 kHz 기준 50 Hz +4.8 / 500 Hz −5.4 / 12–19 kHz 약 +13 dB, 노이즈 이득이 응답을 따름(K-046 유지) |
+| AB763 레이트·OS 일관성 | 측정, 결함 없음 | 44.1/48/96 kHz × 1/2/4x 응답 편차 < 0.6 dB(K-033 재발 없음), 강한 구동 레벨 ±0.13 dB·THD 10.6–11.0 % |
+| AB763 브레이크업·다이내믹스 | 측정 | M2 1 dB 압축 시작 vol 4/6/8/10 = −4/−12/−22/−30 dBFS, 18 dB 입력 차 → 17.9/16.8/13.1 dB(vol 4/6/8), 볼륨 클린업 THD 10.7 → 1.1 % |
+| AB763 IMD·Sag | 측정 | SMPTE IMD M2 vol 4 3.2 %, vol 8 34.7 %; B+ 419.5 V 무신호, 음 엔벨로프 따라 약 12.8 V 강하 |
+| AB763 M2 앨리어싱/비주기 성분 | OPEN K-075 | 하모닉 톤 2–20 kHz 비하모닉 −17 dB(2x)/−26 dB(8x), M1 −56 dB(바닥). M3 실험 2–4 dB 개선 → 기각(D-091) |
+| Custom Drive model 3 | 측정, 결함 없음 | 기본값 g0 6.5 dB, THD 0.34 %, 앨리어싱 −91.5 dB(2x)/−55.9 dB(1x), IMD 0.4/6.6/49.6 %(drive 30/60/90), 18 dB 입력 차 → 17.6/15.7/10.3 dB, Codex 출력과 비트 동일 유지 |
+| Cabinet IR 응답·레이트 | FIXED K-077 | 합성 IR(자체 설계, 라이선스 무관): 48 kHz 0.00 dB/0°, 44.1 kHz IR +0.74 → 0.00, 96 kHz IR −6.02 → 0.00 dB, Normalize 4.34/4.71/7.72 → 4.71 dB, 지연 0 |
+| Cabinet 누락 IR·실시간 교체·프리셋 | PASS(기존 테스트) | `integration.cabinet_ir_reference_survives_moves_and_missing_files`, 동시성 테스트, `ab763_preset_roundtrip_with_cabinet` |
+| 게인 스테이징(체인) | 측정, K-034 | 입력 피크 −6/−12/−18 dBFS → Custom Drive m3 → M2 → Cabinet: vol 4 출력 피크 −0.1/−3.2/−7.8, vol 6–10 +0.9…+8.0 dBFS. DC ≤ −77 dBFS |
+| CPU(x86, 모노 48 kHz, 128블록 평균) | 측정 | M2 1x/2x/4x 2.1/4.7/9.6 %, M1 2x 1.3 %, Model 3 1x/2x/4x 2.1/8.7/12.5 %, v2 2x 1.6 %, 캐비닛 심 0.13 %, IR 0.2/0.5/2 s 2.1/4.2/16.6 %(수정 전 3.3/7.6/32.4 %) |
+| v0.10 비트 동일 | PASS 126/126 + Cabinet IR 렌더 | `/tmp/reg/run11.sh`(v0.10 = 7aba33f) — 프리셋·전 이펙트·블록 64/256·Custom Drive 0–3 |
+| 실제 DI 분석 | NOT TESTED | 지정 경로 `~/Documents/ChatGPT/기타` 없음(연결된 `ChatGPT` 폴더에는 `멀티` 링크만) |
+| 상용 기준(UAFX Dream '65, Fractal, Jan Ray) | NOT VERIFIED | 기준 데이터 없음 |
+| macOS arm64 네이티브 v0.10(7aba33f, 사용자 실행 12-02 15:10·15:14) | PASS: 빌드·C++ 170/170·auval | `tests/results/macos_*_20261202-151054/151440.txt` |
+| macOS v0.11 빌드·auval·Logic 청취 | NOT TESTED | 사용자 실행 필요 |

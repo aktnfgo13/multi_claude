@@ -1,10 +1,15 @@
 # AI 프로젝트 인수인계 (MFX Claude)
 
-- 갱신일: 2026-12-02 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.10.0** (구현 커밋은 `git log`, v0.9.2 = `80d7565`)
+- 갱신일: 2026-12-02 · GitHub `aktnfgo13/multi_claude` `main` · 버전 **0.11.0** (구현 커밋은 `git log`, v0.9.2 = `80d7565`)
 - 대상: ChatGPT / Claude / Codex 등 후속 개발 AI. 추측하지 말고 이 문서와 링크된 파일을 근거로 진행하세요.
 
 ## Quick Context
-- 제품: 기타 멀티이펙터 **MFX Claude 0.10.0** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
+- **v0.11 Premium Amp / Drive / Cabinet Quality (측정 감사, 신규 이펙트 없음)**:
+  - Cabinet `ir_mode` 추가(맨 뒤, Rate-consistent 새 인스턴스 기본 / 저장값·프리셋 Legacy): IR 레벨이 IR·세션 샘플레이트와 무관(+0.74/−6.02 dB → 0.00), Normalize 레벨 일정(44.1/48/96 kHz 4.34/4.71/7.72 → 4.71 dB), 2 s 초과 IR 10 ms 페이드, Normalize 변경 즉시 반영(`collectGarbage`에서 커널 재생성). K-077, D-090.
+  - 컨볼루션 복소 곱 명시화(`__mulsc3` 제거): 2 s IR 32.4 → 16.6 %, 비트 동일(D-092). AB763 표시 이름 "AB763 Normal".
+  - 측정만(변경 없음): AB763 M2 광대역 비주기 성분 K-075(M3 실험 기각 D-091), M2 체인 출력 > 0 dBFS(K-034), Custom Drive model 3 결함 없음.
+  - v0.10 대비 비트 동일 126/126(프리셋·전 이펙트·블록 64/256·Custom Drive 모델 0–3) + Cabinet IR 렌더. 실제 DI 분석 NOT TESTED(지정 경로 없음).
+- 제품: 기타 멀티이펙터 **MFX Claude 0.11.0** (AU/VST3/Standalone, JUCE 8, 코어 JUCE·OS 독립 C++20). 필수 규칙 `AGENTS.md` R1–R6.
 - **v0.10 Premium Pitch (`src/dsp/pitch/`, 새 타입 5종)**:
   - 공통 엔진: TD(기존 PitchShifter v2 재사용, 채널 오프셋 0) / `PvShifter`(위상 보코더, 피크 시프트 + identity locking, mid 기반 스테레오 동일 회전, 온셋 리셋, 85 ms) / `YinTracker`(실시간 YIN). Hybrid는 측정상 이점 없어 미채택(D-085), Shimmer v3 보류(D-086).
   - `pitch_shifter`(Low Latency / Polyphonic HQ, 지연 보고), `octaver`(Clean / Vintage 피치 추종 분주), `harmonizer`(키·스케일 6종·2보이스, 단음 전용), `whammy`(익스프레션, CC 매핑 가능), `micro_pitch`(L/R 디튠·딜레이·변조·폭).

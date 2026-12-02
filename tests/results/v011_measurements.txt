@@ -1,0 +1,50 @@
+# v0.11 measurements (Linux x86_64 cloud, Release; scratch harness, not listening results)
+## cab (ir_mode 0 = Legacy)
+IR 48k -> engine 48k: peak at sample 5 | 40:-0.00/-0 75:-0.00/-0 110:-0.00/-0 200:-0.00/-0 450:+0.00/+0 1000:+0.00/+0 2500:-0.00/+0 5000:-0.00/-0 8000:+0.00/-0 12000:-0.00/-0 16000:+0.00/-0 19000:+0.00/-0
+   worst |dB| 40 Hz-16 kHz 0.00 (16-19 kHz 0.00), worst phase 75 Hz-8 kHz 0.0 deg (1 kHz 0.0)
+IR 44.1k -> engine 48k: peak at sample 5 | 40:+0.74/+0 75:+0.74/+0 110:+0.74/+0 200:+0.74/-0 450:+0.74/-0 1000:+0.74/-0 2500:+0.74/-0 5000:+0.74/+0 8000:+0.73/+0 12000:+0.67/-0 16000:+0.67/-8 19000:+11.87/-47
+   worst |dB| 40 Hz-16 kHz 0.74 (16-19 kHz 11.87), worst phase 75 Hz-8 kHz 0.0 deg (1 kHz -0.0)
+IR 96k -> engine 48k: peak at sample 5 | 40:-6.02/+0 75:-6.02/+0 110:-6.02/+0 200:-6.02/-0 450:-6.02/-0 1000:-6.02/-0 2500:-6.02/-0 5000:-6.02/+0 8000:-6.02/+0 12000:-6.06/-0 16000:-6.16/-1 19000:-6.26/-4
+   worst |dB| 40 Hz-16 kHz 6.16 (16-19 kHz 6.26), worst phase 75 Hz-8 kHz 0.0 deg (1 kHz -0.0)
+normalize on, IR 48k, engine 44.1k: 1 kHz gain 4.34 dB
+normalize on, IR 48k, engine 48k: 1 kHz gain 4.71 dB
+normalize on, IR 48k, engine 96k: 1 kHz gain 7.72 dB
+3 s IR (decay 2/s): output RMS 1.9-2.0 s -41.6 dBFS, 2.0-2.1 s -74.1 dBFS (truncated at 2 s: step 25.4 dB at the cut)
+## cab
+IR 48k -> engine 48k: peak at sample 5 | 40:-0.00/-0 75:-0.00/-0 110:-0.00/-0 200:-0.00/-0 450:+0.00/+0 1000:+0.00/+0 2500:-0.00/+0 5000:-0.00/-0 8000:+0.00/-0 12000:-0.00/-0 16000:+0.00/-0 19000:+0.00/-0
+   worst |dB| 40 Hz-16 kHz 0.00 (16-19 kHz 0.00), worst phase 75 Hz-8 kHz 0.0 deg (1 kHz 0.0)
+IR 44.1k -> engine 48k: peak at sample 5 | 40:+0.00/+0 75:+0.00/+0 110:-0.00/+0 200:-0.00/-0 450:-0.00/-0 1000:-0.00/-0 2500:+0.00/-0 5000:+0.00/+0 8000:-0.01/+0 12000:-0.07/-0 16000:-0.07/-8 19000:+11.13/-47
+   worst |dB| 40 Hz-16 kHz 0.07 (16-19 kHz 11.13), worst phase 75 Hz-8 kHz 0.0 deg (1 kHz -0.0)
+IR 96k -> engine 48k: peak at sample 5 | 40:+0.00/+0 75:+0.00/+0 110:-0.00/+0 200:-0.00/-0 450:-0.00/-0 1000:-0.00/-0 2500:-0.00/-0 5000:+0.00/+0 8000:-0.00/+0 12000:-0.03/-0 16000:-0.14/-1 19000:-0.24/-4
+   worst |dB| 40 Hz-16 kHz 0.14 (16-19 kHz 0.24), worst phase 75 Hz-8 kHz 0.0 deg (1 kHz -0.0)
+normalize on, IR 48k, engine 44.1k: 1 kHz gain 4.71 dB
+normalize on, IR 48k, engine 48k: 1 kHz gain 4.71 dB
+normalize on, IR 48k, engine 96k: 1 kHz gain 4.71 dB
+3 s IR (decay 2/s): output RMS 1.9-2.0 s -41.8 dBFS, 2.0-2.1 s -91.5 dBFS (truncated at 2 s: step 41.4 dB at the cut)
+## gain (ir_mode 0 = Legacy)
+## gain
+in    -6 vol  4 | in pk   -6.0 rms  -24.0 dc  -79.2 | drive pk   -9.7 rms  -20.6 dc -103.4 | amp pk   +0.4 rms  -16.5 dc  -95.7 | cab pk   -0.1 rms  -14.8 dc  -93.5
+in    -6 vol  6 | in pk   -6.0 rms  -24.0 dc  -79.2 | drive pk   -9.7 rms  -20.6 dc -103.4 | amp pk   +5.8 rms   -9.2 dc  -87.0 | cab pk   +4.9 rms   -7.2 dc  -84.9
+in    -6 vol  8 | in pk   -6.0 rms  -24.0 dc  -79.2 | drive pk   -9.7 rms  -20.6 dc -103.4 | amp pk   +6.4 rms   -5.5 dc  -78.7 | cab pk   +6.6 rms   -3.4 dc  -77.7
+in    -6 vol 10 | in pk   -6.0 rms  -24.0 dc  -79.2 | drive pk   -9.7 rms  -20.6 dc -103.4 | amp pk   +7.0 rms   -3.8 dc  -75.0 | cab pk   +8.0 rms   -1.9 dc  -78.8
+in   -12 vol  4 | in pk  -12.0 rms  -30.0 dc  -85.2 | drive pk  -12.6 rms  -25.5 dc -145.8 | amp pk   -2.4 rms  -21.0 dc -100.9 | cab pk   -3.2 rms  -19.4 dc  -98.3
+in   -12 vol  6 | in pk  -12.0 rms  -30.0 dc  -85.2 | drive pk  -12.6 rms  -25.5 dc -145.8 | amp pk   +2.8 rms  -12.7 dc  -92.1 | cab pk   +3.8 rms  -10.9 dc  -89.2
+in   -12 vol  8 | in pk  -12.0 rms  -30.0 dc  -85.2 | drive pk  -12.6 rms  -25.5 dc -145.8 | amp pk   +6.7 rms   -7.4 dc  -84.1 | cab pk   +5.7 rms   -5.3 dc  -81.6
+in   -12 vol 10 | in pk  -12.0 rms  -30.0 dc  -85.2 | drive pk  -12.6 rms  -25.5 dc -145.8 | amp pk   +6.7 rms   -4.7 dc  -77.0 | cab pk   +7.1 rms   -2.7 dc  -77.3
+in   -18 vol  4 | in pk  -18.0 rms  -36.0 dc  -91.2 | drive pk  -17.2 rms  -31.0 dc -120.9 | amp pk   -7.2 rms  -26.4 dc -106.7 | cab pk   -7.8 rms  -24.8 dc -103.9
+in   -18 vol  6 | in pk  -18.0 rms  -36.0 dc  -91.2 | drive pk  -17.2 rms  -31.0 dc -120.9 | amp pk   +0.8 rms  -17.6 dc  -97.8 | cab pk   +0.9 rms  -16.0 dc  -95.1
+in   -18 vol  8 | in pk  -18.0 rms  -36.0 dc  -91.2 | drive pk  -17.2 rms  -31.0 dc -120.9 | amp pk   +5.6 rms  -10.6 dc  -89.6 | cab pk   +5.0 rms   -8.7 dc  -86.8
+in   -18 vol 10 | in pk  -18.0 rms  -36.0 dc  -91.2 | drive pk  -17.2 rms  -31.0 dc -120.9 | amp pk   +7.1 rms   -6.4 dc  -81.9 | cab pk   +6.2 rms   -4.4 dc  -79.4
+## cpu (mean / worst block, % of a 128-sample period, mono 48 kHz; worst-block values noisy on the shared 2-core VM)
+AB763 M2 OS 1x                 mean   2.06 %  worst block   20.0 % of a 128-sample period
+AB763 M2 OS 2x                 mean   4.98 %  worst block   13.9 % of a 128-sample period
+AB763 M2 OS 4x                 mean   9.79 %  worst block  110.8 % of a 128-sample period
+AB763 M1 OS 2x                 mean   1.28 %  worst block    3.5 % of a 128-sample period
+Custom Drive m3 OS 1x          mean   1.44 %  worst block    5.5 % of a 128-sample period
+Custom Drive m3 OS 2x          mean   8.11 %  worst block  118.3 % of a 128-sample period
+Custom Drive m3 OS 4x          mean  15.39 %  worst block   40.1 % of a 128-sample period
+Custom Drive v2 OS 2x          mean   1.61 %  worst block    3.8 % of a 128-sample period
+Cabinet built-in sim           mean   0.17 %  worst block    2.2 % of a 128-sample period
+Cabinet IR 0.2 s (48k IR)      mean   2.13 %  worst block    6.1 % of a 128-sample period
+Cabinet IR 0.5 s (48k IR)      mean   4.35 %  worst block   10.0 % of a 128-sample period
+Cabinet IR 2.0 s (48k IR)      mean  18.12 %  worst block   54.7 % of a 128-sample period

@@ -22,6 +22,9 @@ Cabinet::Cabinet() {
     params_.add({"ir_level_db", "IR Level", -24, 24, 0, ParamUnit::Decibels});
     params_.add({"mix", "IR Mix", 0, 100, 100, ParamUnit::Percent});
     params_.add({"normalize", "Normalize", 0, 1, 1, ParamUnit::Toggle});
+    static const char* const kIrModes[] = {"Legacy (v0.10)", "Rate-consistent (v0.11)"};
+    ParamInfo im{"ir_mode", "IR Processing", 0, 1, 1, ParamUnit::Choice}; im.choices = kIrModes; im.numChoices = 2;
+    params_.add(im); // appended (R6): saves without it load as Legacy -> unchanged sound
 }
 
 Cabinet::~Cabinet() {
@@ -30,8 +33,16 @@ Cabinet::~Cabinet() {
     for (auto& r : retired_) delete r.load();
 }
 
-void Cabinet::collectGarbage() {
+void Cabinet::freeRetired() {
     for (auto& r : retired_) delete r.exchange(nullptr);
+}
+
+void Cabinet::collectGarbage() { // message thread (plug-in timer / engine housekeeping)
+    freeRetired();
+    // v0.11: Normalize / IR Processing changes take effect without reloading the IR (kernel rebuilt here,
+    // never on the audio thread). Before, a changed Normalize switch only applied at the next IR load.
+    if (prepared_ && !rawIr_.empty() && (params_.getInt(kNormalize) != pubNormalize_ || params_.getInt(kIrMode) != pubMode_))
+        publishKernel();
 }
 
 bool Cabinet::loadIR(const std::vector<float>& ir, double irSampleRate, const std::string& name) {
@@ -143,14 +154,32 @@ bool Cabinet::setExtraStateWithContext(const std::string& state, const StateCont
 }
 
 void Cabinet::publishKernel() {
-    collectGarbage();
+    freeRetired();
     std::vector<float> ir = resampleOffline(rawIr_, rawSr_, spec_.sampleRate);
     const size_t maxLen = (size_t)(kMaxIrSeconds * spec_.sampleRate);
-    if (ir.size() > maxLen) ir.resize(maxLen);
-    if (params_.getInt(kNormalize)) {
+    pubNormalize_ = params_.getInt(kNormalize);
+    pubMode_ = params_.getInt(kIrMode);
+    const bool v11 = pubMode_ == kIrRateConsistent;
+    if (ir.size() > maxLen) {
+        ir.resize(maxLen);
+        if (v11) { // 10 ms raised-cosine fade at the 2 s cut (Legacy: hard cut, a step in long tails)
+            const size_t f = std::min(maxLen, (size_t)(0.01 * spec_.sampleRate));
+            for (size_t i = 0; i < f; ++i) ir[maxLen - f + i] *= (float)(0.5 + 0.5 * std::cos(3.14159265358979323846 * (i + 1) / (double)f));
+        }
+    }
+    if (v11 && rawSr_ != spec_.sampleRate) {
+        // Rate-consistent: a resampled IR keeps its sample values, so its convolution gain scales with srOut/srIn
+        // (Legacy: +0.74 dB for a 44.1 kHz IR in a 48 kHz session, -6.02 dB for a 96 kHz IR). Compensate.
+        const float g = (float)(rawSr_ / spec_.sampleRate);
+        for (auto& v : ir) v *= g;
+    }
+    if (pubNormalize_) {
         double e = 0.0;
         for (float v : ir) e += (double)v * v;
-        if (e > 0.0) { const float s = (float)(1.0 / std::sqrt(e)); for (auto& v : ir) v *= s; }
+        // Legacy: unit energy at the session rate -> in-band gain grows with sqrt(fs) (+3 dB at 96 vs 48 kHz).
+        // Rate-consistent: energy 48000 / fs, i.e. the same in-band gain at every session rate (48 kHz unchanged).
+        const double target = v11 ? 48000.0 / spec_.sampleRate : 1.0;
+        if (e > 0.0) { const float s = (float)std::sqrt(target / e); for (auto& v : ir) v *= s; }
     }
     auto k = ConvolutionKernel::build(ir.data(), (int)ir.size());
     delete pending_.exchange(k.release()); // replaces a not-yet-consumed kernel (message thread owns it)

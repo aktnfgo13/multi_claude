@@ -80,6 +80,13 @@ Bypass 시 Freeze 해제. v0.9.0과 비트 동일(프리즈 꺼짐·기존 저�
 새 타입 5종(`pitch_shifter`, `octaver`, `harmonizer`, `whammy`, `micro_pitch`), 공통 엔진(TD v2 재사용 / PV 85 ms / 실시간 YIN). 경로 비교 후 Pitch Shifter만 두 엔진 선택, Hybrid·Shimmer v3는 근거 부족으로 제외. 기존 v0.9.2와 비트 동일.
 v0.11 방향: ① Logic 청취 ② 라이브용 저지연 모드(K-069) ③ 다중 음정 인식으로 코드 하모나이즈(K-071) ④ 포먼트 보존(K-073) ⑤ 출시 준비 ⑥ ARM NEON(PV FFT).
 
+## v0.11 Premium Amp / Drive / Cabinet Quality (2026-12-02)
+측정 우선 감사(AB763 M1/M2, Custom Drive model 3, Cabinet IR, 게인 스테이징, CPU). 확인된 결함만 수정:
+① Cabinet IR 레이트 의존 레벨·Normalize 즉시 미반영·2 s 하드 컷 → `ir_mode` Rate-consistent(새 인스턴스 기본, 저장값 Legacy, K-077)
+② 컨볼루션 `__mulsc3` 병목 → 명시적 복소 곱(비트 동일, 약 2배) ③ AB763 표시 이름 "(M1)" 오표기 → "AB763 Normal".
+AB763 M2 광대역 비주기 성분(K-075)은 원인 미규명, M3 실험 기각(D-091). Model 3 결함 없음. 실제 DI 분석은 폴더를 찾지 못해 NOT TESTED.
+v0.12 방향: ① 실제 DI(경로 확인) 렌더·청취 ② K-075 원인 규명 ③ M2 출력 레벨 정규화 결정(K-034) ④ 비균일 분할 컨볼루션(K-078) ⑤ Logic 청취.
+
 ## 다음 마일스톤
 1. M1 (Mac, 사용자): `scripts/macos_build_install_verify.sh` → auval → Logic 체크리스트(BUILD_GUIDE §2) → 결과 로그 전달.
 2. M1b (청취, 사용자): `audio/compare_drive_v2/abx` 블라인드 청취, 프리셋 02/03/05 확인, Custom Drive v2 노브 감각 피드백.
